@@ -6,20 +6,22 @@ CORE:PART:GETMODULE("kOSProcessor"):DOEVENT("Open Terminal").
 set Terminal:CHARHEIGHT to 14.
 
 local woodPc to false.
-local woodFactor to choose 1 if woodPc else 0.01.
+local woodFactor to choose 1 if woodPc else 0.001.
+function WoodWait { parameter _value. if woodPc { wait _value. } }
 
-PRINT "booting...".wait 2*woodFactor.
+PRINT "booting...". WoodWait(2).
 PRINT "".
-PRINT "ICU Staedler 5C@350MHz found.".wait 0.6*woodFactor.
-PRINT "10000 KBit RAM found.".wait 0.4*woodFactor.
+PRINT "ICU Staedler 5C@350MHz found.". WoodWait(0.6).
+PRINT "10000 KBit RAM found.". WoodWait(0.4).
 PRINT "".
-PRINT "Kerbal OS loading.".wait 0.4*woodFactor.
-PRINT "Loading drivers...".wait 0.2*woodFactor.
-runpath("0:/stage.ks").
-PRINT "loading UI...".wait 0.6*woodFactor.
-PRINT "initializing...".wait 0.7*woodFactor.
+PRINT "Loading Kerbal OS.". WoodWait(0.4).
+PRINT "Loading drivers...". WoodWait(0.2).
+if addons:hasaddon("astrogator") { PRINT "Loading Astrogator modules... ". WoodWait(0.2). }
+else { PRINT "Astrogator modules not available!". WoodWait(0). }
+PRINT "Loading UI...". WoodWait(0.6).
+PRINT "initializing...". WoodWait(0.7).
 PRINT "".
-PRINT "Kerbal OS loaded. Have a nice day.".wait 0.2*woodFactor.
+PRINT "Kerbal OS loaded. Have a nice day.". WoodWait(0.2).
 PRINT "".
 KosPrompt().
 
@@ -36,13 +38,15 @@ until userExit {
             runpath("0:/k2.ks", 180, 135).
         } else if  c = "4" {
             runpath("0:/x1.ks").
+        } else if  c = "5" {
+            runpath("0:/test.ks").
         } else if c = "0" {
             set userExit to true.
         }
 
         if not userExit {
-            PRINT "Program resulted in code 0.". wait 1.
             PRINT "".
+            wait 1.
             KosPrompt().
         }
         until not terminal:input:haschar {
@@ -53,10 +57,10 @@ until userExit {
 PRINT "You can switch off the computer now".
 
 function KosPrompt {
-    PRINT "Select script to execute:".wait 0.2 * woodFactor.
-    PRINT "0 : Exit kOS".wait 0.2.
-    PRINT "1 : Start Gravitytransfer East.".wait 0.2.
-    PRINT "2 : Start Gravitytransfer NorthEast.".wait 0.2.
-    PRINT "3 : Start Gravitytransfer SouthEast.".wait 0.2.
-    PRINT "4 : X.".wait 0.01.
+    PRINT "Select script to execute:". WoodWait(0.1).
+    PRINT "0 : Exit kOS". WoodWait(0.1).
+    PRINT "1 : Start Gravitytransfer East.". WoodWait(0.1).
+    PRINT "2 : Start Gravitytransfer NorthEast.". WoodWait(0.1).
+    PRINT "3 : Start Gravitytransfer SouthEast.". WoodWait(0.1).
+    PRINT "4 : X.".
 }

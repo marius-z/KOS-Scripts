@@ -7,14 +7,21 @@ function DebugLive {
     print string + "       " at(0, 32 + pos).
 }
 
+
 local printOnly to false. //1. print or hud
 local printAlso to true. //2. hud also prints
+
+function Verbose {
+    declare parameter string to "".
+    HUDTEXT(string, 15, 4, 15, white, false).
+}
+
 function Alert {
     declare parameter string to "".
     if printOnly {
         print string.
     } else {
-        HUDTEXT(string, 15, 2, 15, red, false).
+        HUDTEXT(string, 15, 4, 15, red, false).
         if printAlso {
             print string.
         }
@@ -26,7 +33,7 @@ function Success {
     if printOnly {
         print string.
     } else {
-        HUDTEXT(string, 15, 2, 15, green, false).
+        HUDTEXT(string, 15, 4, 15, green, false).
         if printAlso {
             print string.
         }
@@ -53,8 +60,15 @@ function DiscardInputBuffer {
     }
 }.
 
-function TimeWarpTo {
-    declare parameter timeParam.
+function TimeWarpSeconds {
+    declare parameter _seconds.
 
-    kuniverse:timewarp:warpto(timeParam - 1).
+    if _seconds < 3 {
+        return.
+    }
+    kuniverse:timewarp:warpto(time:seconds + (_seconds)).
+    wait 2.
+    until kuniverse:timewarp:warp = 0 {
+        wait 0.
+    }
 }
