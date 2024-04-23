@@ -6,7 +6,6 @@ CORE:PART:GETMODULE("kOSProcessor"):DOEVENT("Open Terminal").
 set Terminal:CHARHEIGHT to 14.
 
 local woodPc to false.
-local woodFactor to choose 1 if woodPc else 0.001.
 function WoodWait { parameter _value. if woodPc { wait _value. } }
 
 PRINT "booting...". WoodWait(2).
