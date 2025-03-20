@@ -11,13 +11,9 @@ LOCAL headingFlightY to sin(headingFlight).
 //ORBIT
 LOCAL minPitch to -0.5.
 LOCAL apTarget is 150 *1000.
-LOCAL peTarget is 100 *1000.
 LOCAL altTarget is 70 *1000.
 LOCAL altTarget2 is 40 *1000.
 LOCAL velTarget is 1500.
-LOCAL altStart is 1000.
-local velStart is 1.
-LOCAL prsStart is ship:body:atm:altitudepressure(ship:altitude).
 
 LOCAL twrDesired to 2.5.
 LOCAL preStagingStabilization to 4.
@@ -141,7 +137,7 @@ FUNCTION HandlePitch {
 	local alt2Pitch to lerpPitch(min(sqrt(alt2Linear), 1)).
 	local densPitch to lerpPitch(densityLinear).
 	local velocityPitch to lerpPitch(velocityLinear^2).
-	local prsPitch to lerpPitch(prsLinear^2).
+	local prsPitch to lerpPitch(prsLinear).
 	
 	local retPitch to (apoapsisPitch*2 + altitudePitch*3 + alt2Pitch*1 + prsPitch*1 + velocityPitch*10) / 17.
 	set retPitch to choose -90 if retPitch < -90 or altitude > 60000 else retPitch.
@@ -154,11 +150,11 @@ FUNCTION HandlePitch {
 	PRINT "alt2:" + round(alt2Pitch, 1) + "  " at(xDbg, 7).
 	PRINT "dens:" + round(densPitch, 1) + "  " at(xDbg, 8).
 	PRINT "vel: " + round(velocityPitch, 1) + "  " at(xDbg, 9).
-	PRINT "ret: " + round(retPitch, 1) + "  " at(xDbg, 10).
+	PRINT "prs: " + round(prsPitch, 1) + "  " at(xDbg, 10).
 	PRINT "cur: " + round(facePitch, 1) + "  " at(xDbg, 11).
 	PRINT "pro: " + round(proPitch, 1) + "  " at(xDbg, 12).
-	PRINT "prs: " + round(prsPitch, 1) + "  " at(xDbg, 13).
-	PRINT "sta: " + round(stagingFactor, 1) + "  " at(xDbg, 14).
+	PRINT "staF:" + round(stagingFactor, 1) + "  " at(xDbg, 13).
+	PRINT "return: " + round(retPitch, 1) + "  " at(xDbg, 14).
 	LockPitch(retPitch).
 }
 
@@ -187,14 +183,16 @@ function HandleThrottle {
 clearscreen.
 stage.
 
+local altStart is 500.
+local velStart is velocity:surface:mag.
+local prsStart is ship:body:atm:altitudepressure(altStart).
+
 until ship:altitude > altStart {
 	LockPitch(-1).
 	HandleStage().
 	HandleThrottle().
 	wait 0.
 }.
-set velStart to velocity:surface:mag.
-set prsStart to ship:body:atm:altitudepressure(ship:altitude).
 
 Success("Curving. Target Apoapsis " + round(apTarget) + "m.").
 until ship:orbit:apoapsis > apTarget {
@@ -213,7 +211,9 @@ until not HasSolid() {
 }.
 
 lock throttle to 0.
+lock steering to "kill".
 Success("Waiting for Apoapsis.").
+KillRotation().
 WaitApoapsis().
 
 // LockPitch(-90).
@@ -235,6 +235,3 @@ WaitApoapsis().
 // shutdown.
 
 run "circularize-at-current.ks".
-
-// SCREEN_RESOLUTION_WIDTH = 2558
-// SCREEN_RESOLUTION_HEIGHT = 1378

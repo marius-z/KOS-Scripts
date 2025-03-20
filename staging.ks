@@ -1,7 +1,7 @@
 
 function KillRotation {
 	parameter _duration is 5.
-	parameter _sas is true.
+	parameter _sas is false.
 	parameter _rcs is false.
 
 	lock targetAngleDiff to VECTORANGLE(SHIP:FACING:FOREVECTOR, STEERINGMANAGER:TARGET:FOREVECTOR).
@@ -12,8 +12,9 @@ function KillRotation {
 		DebugLive("KillRot1: " + round(targetAngleDiff, 1) + " | " + round(ship:angularvel:mag,2)).
 		wait 0.
 	}
+
 	local t1 to time:seconds.
-	local d1 to t1 - t0.
+	local dt1 to t1 - t0.
 	
 	lock steering to "kill".
 	if _sas {sas on.}
@@ -22,10 +23,12 @@ function KillRotation {
 		DebugLive("KillRot2: " + round(targetAngleDiff, 1) + " | " + round(ship:angularvel:mag)).
 		wait 0.
 	}
+	
 	local t2 to time:seconds.
-	local d2 to t2 - t1.
-	local dSum to t2 - t0.
-	Success("Rotation stopped: " + round(d1, 1) + "s | " + round(d2, 1) + "s").
+	local dt2 to t2 - t1.
+
+	DebugClean().
+	Success("Rotation stopped: " + round(dt1, 1) + "s | " + round(dt2, 1) + "s").
 	
 	if _sas {sas off.}
 	if _rcs {rcs off.}

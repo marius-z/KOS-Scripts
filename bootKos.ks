@@ -1,14 +1,14 @@
+runPath("0:/bootKosSilent.ks").
+
 /// this script is an initial setup for a kOS computer.
 /// it will:
-/// - wait for the ship to be unpacked
-/// - open the terminal 
 /// - display messages similar to a boot sequence
 /// - check for addons: astrogator and trajectories
+
 parameter _isWoodPc to false.
 
 function WoodWait { parameter _value. if _isWoodPc { wait _value. } }
 
-runPath("0:/bootKosSilent.ks", false).
 PRINT "booting...". WoodWait(2).
 PRINT "".
 PRINT "ICU Staedler 5C@350MHz found.". WoodWait(0.6).
