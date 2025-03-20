@@ -1,19 +1,36 @@
 runPath("0:/bootKos.ks", false).
-KosPrompt().
 
+local kosScripts is lexicon(
+	"0:/k2.ks", "K2 - launch to orbit",
+	"0:/reusable_booster.ks", "reusable_booster - boostback",
+	"0:/x2.ks", "X2 - boostback launch2",
+	"0:/x3.ks", "X3",
+  "0:/x4.ks", "X4 - launch to orbit",
+	"0:/test.ks", "test",
+	"0:/execute-node.ks", "execute next maneuver noce").
+
+/// <summary> Print a prompt listing scripts. </summary>
+function KosPrompt {
+    PRINT "Select script to execute:". WoodWait(0.1).
+    PRINT "0 : Exit kOS". WoodWait(0.1).
+		local i is 1.
+		FOR kosScript IN kosScripts:keys {
+			PRINT i + " : " + kosScripts[kosScript]. WoodWait(0.1).
+			SET i TO i + 1.
+		}
+}
+
+// Main loop - reentered after a script is finished.
+KosPrompt().
 local userExit to false.
 until userExit {
     if terminal:input:haschar {
 		local c to terminal:input:getchar().
-		if  c = "1" {
-			runpath("0:/k2.ks", 180, 90).
-		} else if  c = "2" {
-			runpath("0:/k2.ks", 180, 45).
-		} else if  c = "3" {
-			runpath("0:/k2.ks", 180, 135).
-		} else if  c = "4" {
-			runpath("0:/x1.ks").
-		} else if  c = "5" {
+		local parsed to c:tonumber(-1).
+		if 0 < parsed and parsed < kosScripts:length + 1 {
+			clearScreen.
+			runpath(kosScripts:keys[parsed - 1]).
+		} else if  c = "q" {
 			runpath("0:/test.ks").
 		} else if c = "0" {
 			set userExit to true.
@@ -30,12 +47,3 @@ until userExit {
 	}
 }
 PRINT "You can switch off the computer now.".
-
-function KosPrompt {
-    PRINT "Select script to execute:". WoodWait(0.1).
-    PRINT "0 : Exit kOS". WoodWait(0.1).
-    PRINT "1 : Start Gravitytransfer East.". WoodWait(0.1).
-    PRINT "2 : Start Gravitytransfer NorthEast.". WoodWait(0.1).
-    PRINT "3 : Start Gravitytransfer SouthEast.". WoodWait(0.1).
-    PRINT "4 : X.".
-}
