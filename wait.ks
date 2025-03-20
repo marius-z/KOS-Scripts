@@ -16,21 +16,20 @@ function WaitFlameout {
 function WaitApoapsis {
     parameter verticalOffset to 50.
     parameter timeOffset to 10.
-    set verticalOffset to choose 2 if verticalOffset < 2 else verticalOffset.
+    set verticalOffset to max(2, verticalOffset).
 
-    // LockPitch(-90).
-    // wait .5.
-    // Stabilize().
-    UnlockBoth().
+		unlock throttle. unlock steering.
+		set ship:control:pilotmainthrottle to 0.0.
 
+		TimeWarpSeconds(eta:apoapsis - timeOffset).
+		wait 0.
     until eta:apoapsis < timeOffset {
         LockPitch(-90).
-        TimeWarpSeconds(eta:apoapsis - timeOffset).
         wait 0.
     }
-    UnlockBoth().
 
-    // wait until SHIP:verticalspeed < verticalOffset.
+		unlock throttle. unlock steering.
+		set ship:control:pilotmainthrottle to 0.0.
 
-    Success("Apoapsis reached.").
+    Success("Apoapsis imminent.").
 }

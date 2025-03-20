@@ -4,7 +4,12 @@ run once "file.ks".
 // TODO: headers might be initialized with a string
 //      - split headers when using string
 //			- check header & data length
+//			- only allows one active file (_file) - could use lexicon to handle one file per instance
 // HACK: headers are not checked
+// USAGE:
+// 			CsvInit("newfile").
+// 			CsvWriteHeaderString("dLngFactor, vLngFactor, lngFactor").
+// 			CsvWriteData(List(dLngFactor, vLngFactor, lngFactor)).
 
 LOCAL _file IS false. // OpenOrCreateNew("kOS.csv").
 LOCAL _headers IS false. // LIST("Col1", "Col2", "Col3").
@@ -16,7 +21,7 @@ function CsvInit {
 	if addCsvExtension {
 		SET filePath to filePath + ".csv".
 	}
-	SET _file to OpenOrCreateNew(filepath). //example
+	SET _file to File_OpenOrCreate(filepath). //example
 }
 
 function CsvWriteHeaders {

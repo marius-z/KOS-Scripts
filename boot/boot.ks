@@ -7,7 +7,7 @@ local kosScripts is lexicon(
 	"0:/x3.ks", "X3",
   "0:/x4.ks", "X4 - launch to orbit",
 	"0:/test.ks", "test",
-	"0:/execute-node.ks", "execute next maneuver noce").
+	"0:/execute-next-node.ks", "execute next maneuver node").
 
 /// <summary> Print a prompt listing scripts. </summary>
 function KosPrompt {

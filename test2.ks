@@ -20,7 +20,7 @@ function calculateThrustForStage {
     local totalThrust is 0.
 
     for engine in SHIP:ENGINES {
-        if engine:STAGE = stageNumber and engine:IGNITION {
+        if engine:STAGE = stageNumber {
             set totalThrust to totalThrust + engine:MAXTHRUST.
         }
     }
@@ -28,7 +28,7 @@ function calculateThrustForStage {
     return totalThrust.
 }
 
-FROM {local nStage is stage:number.}
+FROM {local nStage is STAGE:NUMBER.}
 UNTIL nStage = 0
 STEP { set nStage to nStage - 1.}
 DO {
@@ -41,3 +41,4 @@ DO {
     // print "  Oxidizer: " + oxidizerInStage + " units".
     print "  Total Thrust: " + thrustInStage + " kN".
 }
+

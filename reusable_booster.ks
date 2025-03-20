@@ -1,6 +1,5 @@
 run once "engines.ks".
 run once "AltitudeCalculator.ks".
-run once "PIDController.ks".
 run once "trajectories.ks".
 run once "geo.ks".
 run once "gear.ks".
