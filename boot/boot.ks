@@ -30,6 +30,7 @@ until userExit {
 		if 0 < parsed and parsed < kosScripts:length + 1 {
 			clearScreen.
 			runpath(kosScripts:keys[parsed - 1]).
+			AwaitAnyKey().
 		} else if  c = "q" {
 			runpath("0:/test.ks").
 		} else if c = "0" {

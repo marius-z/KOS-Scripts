@@ -22,5 +22,5 @@ if ADDONS:TR:AVAILABLE { PRINT "Loading Trajectories " + ADDONS:TR:GetVersion() 
 else { PRINT "Trajectories is not available.". WoodWait(0). }
 PRINT "Loading UI...". WoodWait(0.6).
 PRINT "initializing...". WoodWait(0.7).
-PRINT "".
 PRINT "Kerbal OS loaded. Have a nice day.". WoodWait(0.2).
+PRINT " ".
