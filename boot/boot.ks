@@ -10,20 +10,20 @@ local kosScripts is lexicon(
 
 /// <summary> Print a prompt listing scripts. </summary>
 function KosPrompt {
-    PRINT "Select script to execute:". WoodWait(0.1).
-    PRINT "0 : Exit kOS". WoodWait(0.1).
-		local i is 1.
-		FOR kosScript IN kosScripts:keys {
-			PRINT i + " : " + kosScripts[kosScript]. WoodWait(0.1).
-			SET i TO i + 1.
-		}
+	PRINT "Select script to execute:". WoodWait(0.1).
+	PRINT "0 : Exit kOS". WoodWait(0.1).
+	local i is 1.
+	FOR kosScript IN kosScripts:keys {
+		PRINT i + " : " + kosScripts[kosScript]. WoodWait(0.1).
+		SET i TO i + 1.
+	}
 }
 
 // Main loop - reentered after a script is finished.
 KosPrompt().
 local userExit to false.
 until userExit {
-    if terminal:input:haschar {
+	if terminal:input:haschar {
 		local c to terminal:input:getchar().
 		local parsed to c:tonumber(-1).
 		if 0 < parsed and parsed < kosScripts:length + 1 {
@@ -37,12 +37,13 @@ until userExit {
 		}
 
 		if not userExit {
-				PRINT "".
-				wait 1.
-				KosPrompt().
+			PRINT " ".
+			wait 1.
+			KosPrompt().
 		}
 		until not terminal:input:haschar {
-				terminal:input:getchar().
+			terminal:input:getchar().
+			wait 0.
 		}
 	}
 }
