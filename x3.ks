@@ -12,12 +12,9 @@ LOCAL turn_end_altitude TO 45000.    // Altitude to end gravity turn (meters)
 LOCAL target_heading TO 90.          // Launch heading (90 = east)
 LOCAL throttle_reduction_alt TO 35000. // Altitude to start throttle reduction
 LOCAL throttle_min TO 0.4.           // Minimum throttle during apoapsis approach
-LOCAL pid_gain_p TO 0.01.            // PID controller proportional gain
-LOCAL pid_gain_i TO 0.001.           // PID controller integral gain
-LOCAL pid_gain_d TO 0.005.           // PID controller derivative gain
 
 // ===== INITIALIZATION =====
-SAS ON.
+SAS OFF.
 RCS OFF.
 GEAR OFF.
 
@@ -37,6 +34,9 @@ PRINT "Control Input: N/A" AT (0,13).
 
 // ===== PID CONTROLLER SETUP =====
 // For smooth attitude control
+LOCAL pid_gain_p TO 0.01.            // PID controller proportional gain
+LOCAL pid_gain_i TO 0.001.           // PID controller integral gain
+LOCAL pid_gain_d TO 0.005.           // PID controller derivative gain
 LOCAL pitch_pid TO PIDLOOP(pid_gain_p, pid_gain_i, pid_gain_d).
 LOCAL heading_pid TO PIDLOOP(pid_gain_p, pid_gain_i, pid_gain_d).
 SET pitch_pid:SETPOINT TO initial_pitch.
@@ -96,7 +96,7 @@ FROM {local countdown to 3.} UNTIL countdown = 0 STEP {SET countdown to countdow
 PRINT "IGNITION!                  " AT (0,15).
 
 // Initial launch setup
-SET SHIP:CONTROL:MAINTHROTTLE TO 0.2.
+SET SHIP:CONTROL:MAINTHROTTLE TO 1.
 STAGE.
 WAIT UNTIL SHIP:MAXTHRUST > 0.
 
@@ -117,7 +117,6 @@ UNTIL done {
     } ELSE IF SHIP:ALTITUDE >= turn_end_altitude {
         SET target_pitch TO 0. // Horizontal at the end of turn
     }
-    
     // Update PID setpoints
     SET pitch_pid:SETPOINT TO target_pitch.
     SET heading_pid:SETPOINT TO target_heading.
@@ -131,10 +130,10 @@ UNTIL done {
     LOCAL yaw_input TO Clamp1Minus1(heading_correction).
     
     // Apply control inputs
-    SET SHIP:CONTROL:PITCH TO pitch_input.
-    SET SHIP:CONTROL:YAW TO yaw_input.
-    // Optional: add some roll control to maintain stability
-    SET SHIP:CONTROL:ROLL TO -0.1 * SHIP:ANGULARVEL:Z.
+    SET SHIP:CONTROL:PITCH TO -pitch_input.
+    SET SHIP:CONTROL:YAW TO -yaw_input.
+    // // Optional: add some roll control to maintain stability
+    // SET SHIP:CONTROL:ROLL TO -0.1 * SHIP:ANGULARVEL:Z.
     
     // Throttle management when approaching target apoapsis
     IF SHIP:ORBIT:APOAPSIS > target_apoapsis * 0.9 {

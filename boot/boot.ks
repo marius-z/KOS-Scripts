@@ -1,11 +1,10 @@
 runPath("0:/bootKos.ks", false).
 
 local kosScripts is lexicon(
-	"0:/k2.ks", "K2 - launch to orbit",
+	"0:/k2.ks", "K2 - launch to orbit(cooked)",
 	"0:/reusable_booster.ks", "reusable_booster - boostback",
 	"0:/x2.ks", "X2 - boostback launch2",
-	"0:/x3.ks", "X3",
-  "0:/x4.ks", "X4 - launch to orbit",
+	"0:/x3.ks", "X3 - launch to orbit(uncooked)",
 	"0:/test.ks", "test",
 	"0:/execute-next-node.ks", "execute next maneuver node").
 
