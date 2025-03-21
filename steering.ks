@@ -53,7 +53,7 @@ FUNCTION SteerLatLon {
 	LOCAL upUnitVec to ship:geoposition:altitudeposition(ship:altitude + 1).
 	LOCAL northUnitVec to (LATLNG(SHIP:LATITUDE + 1, SHIP:LONGITUDE):altitudeposition(ship:altitude)):normalized.
 	LOCAL upCopy to upUnitVec:vec.
-	set upCopy.direction to upUnitVec:direction.
+	set upCopy:direction to upUnitVec:direction.
 	LOCK STEERING to ANGLEAXIS(_pitch, northUnitVec) * upUnitVec:direction.
 
 	LOCAL xDbg to 42.

@@ -143,8 +143,6 @@ FUNCTION HandlePitch {
 	set retPitch to choose -90 if retPitch < -90 or altitude > 60000 else retPitch.
 	set retPitch to tarPitch * stagingFactor + retPitch * (1 - stagingFactor).
 	
-	PRINT ": " + round(eta:apoapsis, 1) + "  " at(xDbg, 2).
-	PRINT "" + round(fullDiff) + "|" + round(proDiff) + "|" + round(tarDiff) + "  " at(xDbg, 3).
 	PRINT "apo: " + round(apoapsisPitch, 1) + "  " at(xDbg, 5).
 	PRINT "alt: " + round(altitudePitch, 1) + "  " at(xDbg, 6).
 	PRINT "alt2:" + round(alt2Pitch, 1) + "  " at(xDbg, 7).
@@ -154,7 +152,8 @@ FUNCTION HandlePitch {
 	PRINT "cur: " + round(facePitch, 1) + "  " at(xDbg, 11).
 	PRINT "pro: " + round(proPitch, 1) + "  " at(xDbg, 12).
 	PRINT "staF:" + round(stagingFactor, 1) + "  " at(xDbg, 13).
-	PRINT "return: " + round(retPitch, 1) + "  " at(xDbg, 14).
+	PRINT "return: " + round(retPitch, 1) + " d:" + round(fullDiff) + "|" + round(proDiff) + "|" + round(tarDiff) + "  " at(xDbg, 14).
+	PRINT "ETA Apoapsis: " + round(eta:apoapsis, 1) + "  " at(xDbg, 15).
 	LockPitch(retPitch).
 }
 
@@ -235,3 +234,5 @@ WaitApoapsis().
 // shutdown.
 
 run "circularize-at-current.ks".
+
+print "End of script.".

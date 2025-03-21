@@ -10,28 +10,57 @@ lock desired_obt_speed to sqrt(ship:body:mu / (ship:altitude + ship:body:radius)
 lock desired_obt_vector to vxcl(-ship:body:position, ship:velocity:orbit):normalized.
 lock desired_obt_vel to desired_obt_vector * desired_obt_speed.
 lock correction_vector to desired_obt_vel - ship:velocity:orbit.
+local correction_vector_initial to correction_vector.
 
 lock steering to correction_vector.
 
-until (correction_vector:mag < 0.005) {
+until false {
   if vang(correction_vector, ship:facing:forevector) < 2 {
-    lock throttle to min(1, correction_vector:mag * ship:mass / ship:availablethrust).
+    lock throttle to Clamp(0.001, 1, correction_vector:mag * ship:mass / ship:availablethrust).
   }
 	else {
-    // do not thrust until the ship has rotated to within 2 degrees of the target vector
     lock throttle to 0.
   }
 
+	// correction vector reversed direction
+	if vdot(correction_vector_initial, correction_vector) < 0 {
+		print "Cut Burn:".
+		print "dV " + round(correction_vector:mag, 1) + "m/s".
+		print "vdot: " + round(vdot(correction_vector_initial, correction_vector), 1).
+		print "final throttle:" + round(throttle, 3).
+
+		lock throttle to 0.
+		break.
+	}
+	// correction vector is almost reached
+	else if correction_vector:mag < 0.1 {
+		print "Finalizing Burn:".
+		print "dV " + round(correction_vector:mag, 1) + "m/s".
+		print "vdot: " + round(vdot(correction_vector_initial, correction_vector), 1).
+		print "final throttle:" + round(throttle, 3).
+
+		// burn slowly until our vector starts to drift significantly
+		local t0 to time:seconds.
+		wait until vdot(correction_vector_initial, correction_vector) < 0.5.
+		local dt0 to time:seconds - t0.
+
+		print "End Burn (took " + round(dt0, 1) + "s):".
+		print "dV " + round(correction_vector:mag, 1) + "m/s".
+		print "vdot: " + round(vdot(correction_vector_initial, correction_vector), 1).
+		print "final throttle:" + round(throttle, 3).
+
+		lock throttle to 0.
+		break.
+	}
+
   // print some diagnostics info
-  print "V_correction: " + correction_vector + "    " at (0, 1).
-  print "mag(V_correction): " + correction_vector:mag + "    " at (0, 2).
-  print "desired_orbit_speed: " + desired_obt_speed + "    " at (0, 3).
+  print "dir: " + correction_vector:direction + "    " at (40, 1).
+  print "mag: " + round(correction_vector:mag, 3) + "    " at (40, 2).
 
   // wait a physics tick
   wait until true.
 }
 
 // return everything to good state
-clearscreen.
 unlock throttle. unlock steering.
 set ship:control:pilotmainthrottle to 0.0.

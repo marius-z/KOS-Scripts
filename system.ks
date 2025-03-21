@@ -100,30 +100,16 @@ function Clamp {
 		return _max.
 	}
 	return _value.
-}	
+}
 
 function Clamp01 {
 	parameter _value.
-
-	if _value < 0 {
-		return 0.
-	}
-	if _value > 1 {
-		return 1.
-	}
-	return _value.
+	return Clamp(0, 1, _value).
 }
 
 function Clamp1Minus1 {
 	parameter _value.
-
-	if _value < -1 {
-		return -1.
-	}
-	if _value > 1 {
-		return 1.
-	}
-	return _value.
+	return Clamp(-1, 1, _value).
 }
 
 function LinearToHeading {

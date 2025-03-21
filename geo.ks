@@ -12,7 +12,6 @@ function GetLngSpeed {
 	return lonSpeed.
 }
 
-
 function EnableDebugVectors {
 	SET vSrfPrograde TO VECDRAWARGS(v(0, 0, 0), { return ship:srfprograde:forevector * 50. }, green, "srfprograde", 1, true).
 	// SET vPrograde TO VECDRAWARGS(v(0, 0, 0), { return ship:prograde:forevector * 50. }, green, "prograde", 1, true).
@@ -51,15 +50,18 @@ GLOBAL impact_duration IS false.
 GLOBAL impact_geo IS false.
 GLOBAL impact_vec IS false.
 
-LOCAL _last_i to 0.
-LOCAL _tStep to 3.2.
+LOCAL _tStep to 3.
+
+/// Tries to calculate the impact of the ship.
+/// Assumes the current acceleration will be held for the passed duration and using gravity afterwards.
 function CalcImpactGeo {
 	parameter accelDuration is 5.
 	parameter hImpactAboveTerrain is 0. // todo: handle this as absolute altitude
+	local debugDraw to true.
 	local iMax to 40.
 	LOCAL iGoal to 10.
 
-	LOCAL tEstimate to EstimateImpactTime2(hImpactAboveTerrain, ship:sensors:acc, accelDuration).
+	LOCAL tEstimate to EstimateImpactTime(hImpactAboveTerrain, ship:sensors:acc, accelDuration).
 	if tEstimate <= 0 {
 		SET impact_duration TO -1.
 		SET impact_geo TO 0.
@@ -70,7 +72,9 @@ function CalcImpactGeo {
 	LOCAL accelerationIterations is iGoal * (accelDuration / tEstimate).
 	SET _tStep to max(0.1, tEstimate / iGoal). 
 
-	clearVecDraws().
+	if debugDraw {
+		clearVecDraws().
+	}
 
 	LOCAL pos to ship:position.
 	LOCAL vel to ship:velocity:surface.
@@ -84,8 +88,10 @@ function CalcImpactGeo {
 	set geoNext to BODY:GEOPOSITIONOF(posNext).
 	set altiNext to BODY:altitudeof(posNext).
 	set srfPosNext to geo:altitudeposition(altiNext).
-	vecDrawArgs(srfPos, srfPosNext - srfPos, red, "0", 1, true).
 	
+	if debugDraw {
+		vecDrawArgs(srfPos, srfPosNext - srfPos, red, "0", 1, true).	
+	}	
 
 	LOCAL error to alti - max(0, geo:TerrainHeight) - hImpactAboveTerrain.
 	local i to 0.
@@ -96,7 +102,9 @@ function CalcImpactGeo {
 			set geoNext to BODY:GEOPOSITIONOF(posNext).
 			set altiNext to BODY:altitudeof(posNext).
 			set srfPosNext to geo:altitudeposition(altiNext).
-			vecDrawArgs(srfPos, srfPosNext - srfPos, red, i, 1, true).
+			if debugDraw {
+				vecDrawArgs(srfPos, srfPosNext - srfPos, red, i, 1, true).
+			}
 		}
 		else {
 			set posNext to POSITIONAT1(pos, vel, ship:sensors:grav, _tStep).
@@ -104,7 +112,9 @@ function CalcImpactGeo {
 			set geoNext to BODY:GEOPOSITIONOF(posNext).
 			set altiNext to BODY:altitudeof(posNext).
 			set srfPosNext to geoNext:altitudeposition(altiNext).
-			vecDrawArgs(srfPos, srfPosNext - srfPos, green, i, 1, true).
+			if debugDraw {
+				vecDrawArgs(srfPos, srfPosNext - srfPos, green, i, 1, true).
+			}
 		}
 
 		SET pos to posNext.
@@ -115,7 +125,6 @@ function CalcImpactGeo {
 		Set error to alti - max(0, geoNext:TerrainHeight) - hImpactAboveTerrain.
 		Set i to i + 1.
 	}
-	SET _last_i to i.
 
 	if i > iMax {
 		SET impact_duration TO -1.
@@ -128,12 +137,15 @@ function CalcImpactGeo {
 		LOCAL vecImpact TO (SHIP:VELOCITY:surface * impact_duration).
 		SET impact_geo TO BODY:GEOPOSITIONOF(vecImpact).
 		SET impact_vec TO impact_geo:altitudeposition(max(0, impact_geo:terrainheight)).
-		vecDrawArgs(srfPos, ship:up:vector * 100, blue, "impact", 2, true).
+		if debugDraw {
+			vecDrawArgs(srfPos, ship:up:vector * 100, blue, "impact", 2, true).
+		}
 	}
 
 	DebugLive("impact=" + round(impact_duration, 1) +  "s i=" + round(i) + " ia" + round(accelerationIterations) + " step=" + round(_tStep,1) + "   ", 6).
 }
 
+/// similar to positionat but allows individually setting position, velocity and acceleration
 FUNCTION POSITIONAT1 {
 	PARAMETER shipPosition, shipVelocity, shipAcceleration, deltaT.
 	
@@ -141,14 +153,16 @@ FUNCTION POSITIONAT1 {
 	return shipPosition + (shipVelocity * deltaT) + (0.5 * shipAcceleration * deltaT^2).
 }
 
+/// similar to velocityat but allows individually setting velocity and acceleration
 FUNCTION VELOCITYAT1 {
 	PARAMETER shipVelocity, shipAcceleration, deltaT.
-	
+
 	// Basic physics equation: velocity = initial_velocity + acceleration*time
 	return shipVelocity + (shipAcceleration * deltaT).
 }
 
-function EstimateImpactTime2 {
+/// Estimates the time to impact based on the current altitude and vertical speed.
+function EstimateImpactTime {
 	parameter hImpactAboveTerrain is 0.
 	parameter accelerationVector is v(0,0,0).
 	parameter accelerationDuration is 0.
@@ -166,7 +180,7 @@ function EstimateImpactTime2 {
 			local discriminant to currentSpeedVertical^2 - 2*accelVertical*-currentAltitude.
 			if discriminant >= 0 {
 				set estimatedTimeToImpact to (-currentSpeedVertical + sqrt(discriminant)) / (accelVertical).
-				PRINT "EstimateImpactTime2: " + round(estimatedTimeToImpact, 1) + "s" at (0, 0).
+				PRINT "EstimateImpactTime: " + round(estimatedTimeToImpact, 1) + "s" at (0, 0).
 				return estimatedTimeToImpact.
 			}
 		}
@@ -192,40 +206,3 @@ function EstimateImpactTime2 {
 		
 	return estimatedTimeToImpact.
 }
-
-function EstimateImpactTime {
-  parameter hImpactAboveTerrain is 0.
-  local grav to GetGravity().
-  local currentAltitude to SHIP:ALTITUDE - hImpactAboveTerrain.
-  local vSpeed to SHIP:VERTICALSPEED.
-  
-  local estimatedTimeToImpact to 0.
-  if vSpeed < 0 {
-    local gHalf to 0.5 * grav.
-    local vel to vSpeed.    
-    local discriminant to vel^2 - 4*gHalf*-currentAltitude.
-    if discriminant >= 0 {
-      set estimatedTimeToImpact to (-vel + sqrt(discriminant)) / (2*gHalf).
-    }
-  }
-	else {
-    local timeToApex to vSpeed / grav.
-    local heightGained to vSpeed * timeToApex - 0.5 * grav * timeToApex^2.
-    local apexHeight to currentAltitude + heightGained.
-    local timeToFall to sqrt(2 * apexHeight / grav).
-    set estimatedTimeToImpact to timeToApex + timeToFall.
-  }
-    
-  return estimatedTimeToImpact.
-}
-
-	// LOCAL posDiff to vGeoImpact - _target:position.
-	// LOCAL northDiff to VDOT(posDiff, SHIP:north:vector).
-	// LOCAL eastDiff to VDOT(posDiff, VCRS(ship:up:vector, ship:north:vector)).
-
-	///////////////////////////////
-
-	// GLOBAL v_GeoImpact TO VECDRAWARGS(vecImpact, ship:up:vector * 100, YELLOW, "vecImpact", 1, TRUE).
-
-	// LOCAL vGeoPositionAt to geoPositionAt:altitudeposition(max(0, geoPositionAt:terrainheight)).
-	// GLOBAL v_GeoPositionAt TO VECDRAWARGS(vGeoPositionAt + ship:north:vector * 10, ship:up:vector * 100, red, "vGeoPositionAt", 1, TRUE).
