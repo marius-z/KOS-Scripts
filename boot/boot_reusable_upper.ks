@@ -1,3 +1,3 @@
-runPath("0:/bootKos.ks", false).
+runPath("0:/boot/_boot_kos_silent.ks").
 
 runPath("0:/reusable_upper.ks").

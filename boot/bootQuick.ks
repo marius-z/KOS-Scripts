@@ -1,16 +1,14 @@
-runPath("0:/bootKos.ks", false).
+runPath("0:/boot/_boot_kos.ks", false).
 clearScreen.
 
 run once "system.ks".
 run once "geo.ks".
 run once "trajectories.ks".
-run once "AltitudeCalculator.ks".
+run once "TargetAltitude.ks".
 
-
-// EnableDebugVectors().
+// geo_debug_vecdraw().
 LOCAL geoStart to ship:geoposition.
 TR_SetTarget(geoStart).
-
 
 LOCAL ta to TargetAltitude(100).
 until false {
@@ -22,9 +20,10 @@ until false {
 	LOCAL tAcc to ta:estimateImpact(ship:position, ship:velocity:surface, ship:sensors:acc).
 	LOCAL tAero to ta:estimateImpact(ship:position, ship:velocity:surface, ship:sensors:acc-vecThrust).
 	LOCAL tGrav to ta:estimateImpact(ship:position, ship:velocity:surface, ship:sensors:grav).
-	print "acc       =" + round(tAcc, 1).
-	print "acc-thrust=" + round(tAero, 1).
-	print "grav      =" + round(tGrav, 1).
+	print "impact estimate:".
+	print "acc             = " + round(tAcc, 1) + "s".
+	print "aero(acc-thrust)= " + round(tAero, 1) + "s".
+	print "grav            = " + round(tGrav, 1) + "s".
 
 	if tGrav <> 0 {
 		print "acc/grav	=" + round(tAcc/tGrav, 1).
@@ -35,8 +34,8 @@ until false {
 	if tAero <> 0 {
 		print "acc/aero	=" + round(tAcc/tAero, 1).
 	}
-	// CalcImpactGeo().
-	// TR_Debug().
+	// ImpactCalculateGeo().
+	TR_Debug().
 
 	wait 0.
 }

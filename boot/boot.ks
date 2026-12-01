@@ -1,4 +1,5 @@
-runPath("0:/bootKos.ks", false).
+runPath("0:/boot/_boot_kos.ks", false).
+run once "system.ks".
 
 local kosScripts is lexicon(
 	"0:/k2.ks", "K2 - launch to orbit(cooked)",

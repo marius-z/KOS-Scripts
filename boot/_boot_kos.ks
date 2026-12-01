@@ -1,4 +1,4 @@
-runPath("0:/bootKosSilent.ks").
+runPath("0:/boot/_boot_kos_silent.ks").
 
 /// this script is an initial setup for a kOS computer.
 /// it will:
