@@ -1,20 +1,23 @@
+run once "descent.ks".
+run once "airbrakes.ks".
+
 LOCAL DebugLine is 36.
 LOCAL DebugLines is 12.
 LOCAL DebugColumn is 42.
 
-function DebugLive {
+function debug_live {
 	parameter string to "".
 	parameter pos to 0.
 	set pos to max(0, min(DebugLines, pos)).
 	print string + "       " at(0, DebugLine + pos).
 }
 
-function DebugClean {
+function debug_clean {
 	LOCAL pos to DebugLines.
 		
 	local spaces is "".
 	for i in range(0, TERMINAL:WIDTH) {
-	    set spaces to spaces + " ".
+		set spaces to spaces + " ".
 	}
 	until pos = 0 {
 		print spaces at(0, 32 + pos).
@@ -22,37 +25,64 @@ function DebugClean {
 	}
 }
 
-local printOnly to false. //1. print or hud
-local printAlso to true. //2. hud also prints
+LOCAL log_level is 1. // 0: error, 1: info, 2: trace
+local log_shows_level to true.
+function Trace {
+  parameter string to "".
 
-function Verbose {
-	parameter string to "".
-	HUDTEXT(string, 15, 4, 15, white, false).
+  if log_level < 2 {
+    return.
+  }
+  if log_shows_level {
+    set string to "TRC: " + string.
+  }
+
+  print string.
 }
 
-function Alert {
+function Info {
+  parameter string to "".
+
+  if log_level < 1 {
+    return.
+  }
+  if log_shows_level {
+    set string to "INF: " + string.
+  }
+  
+  print string.
+}
+
+function Error {
+  parameter string to "".
+
+  if log_level < 0 {
+    return.
+  }
+  if log_shows_level {
+    set string to "ERR: " + string.
+  }
+
+  print string.
+}
+
+function hud_success {
 	parameter string to "".
-	if printOnly {
-		print string.
-	} else {
-		HUDTEXT(string, 15, 4, 15, red, false).
-		if printAlso {
-			print string.
-		}
+  parameter log_to_console to true.
+
+	HUDTEXT(string, 15, 4, 15, green, false).
+	if log_to_console {
+		Info(string).
 	}
 }
 
-function Success {
+function hud_error {
 	parameter string to "".
-	DebugClean().
+  parameter log_to_console to true.
 
-	if printOnly {
-		print string.
-	} else {
-		HUDTEXT(string, 15, 4, 15, green, false).
-		if printAlso {
-			print string.
-		}
+	HUDTEXT(string, 15, 4, 15, red, false).
+	if log_to_console {
+		Error(string).
 	}
 }
 
@@ -96,10 +126,12 @@ function Clamp {
 	if _value < _min {
 		return _min.
 	}
-	if _value > _max {
+	else if _value > _max {
 		return _max.
 	}
-	return _value.
+	else {
+		return _value.
+	}
 }
 
 function Clamp01 {
@@ -138,35 +170,6 @@ function LinearToHeadingNormalized {
     local heading_deg is heading_rad * (180 / constant:PI).
 
     return heading_deg.
-}
-
-function EnableAirbrakes {
-	parameter _enableAllControls to true.
-	FOR airbrake IN ship:PARTSNAMED("airbrake1") {
-		LOCAL module to airbrake:getmodule("ModuleAeroSurface").
-	  module:doaction("extend", true).
-		if _enableAllControls {
-			module:doaction("activate all controls", true).
-		}
-	}.
-	FOR airbrake IN ship:PARTSNAMED("Grid Fin S Titanium") {
-		LOCAL module to airbrake:getmodule("ModuleControlSurface").
-	  module:doaction("extend", true).
-		if _enableAllControls {
-			module:doaction("activate all controls", true).
-		}
-		set module to airbrake:getmodule("ModuleAnimateGeneric").
-	  module:doaction("toggle fins", true).
-	}.
-	// print "Airbrakes engaged.".
-}
-function DisableAirbrakes {
-	FOR airbrake IN ship:PARTSNAMED("airbrake1") {
-		LOCAL moduleAeroSurface to airbrake:getmodule("ModuleAeroSurface").
-	  moduleAeroSurface:doaction("retract", true).
-		moduleAeroSurface:doaction("deactivate all controls", true).
-	}.
-	// print "Airbrakes disengaged.".
 }
 
 function EnableCamera {
@@ -215,119 +218,9 @@ function PrintResources {
 	}.
 }
 
-function DebugDescent {
-	parameter _target is SHIP:geoposition.
-	parameter _twr is 0.
-
-	// LOCAL lat to ship:geoposition:lat.
-	// LOCAL lng to ship:geoposition:lng.
-	// LOCAL latVel to GetLatSpeed().
-	// LOCAL lngVel to GetLngSpeed().
-	// LOCAL gravity TO GetGravity().
-	// LOCAL heightAboveTerrain to SHIP:ALTITUDE - _target:terrainheight.
-	// LOCAL vVert TO SHIP:VERTICALSPEED.
-
-	// LOCAL accelVert TO gravity * (1 - _twr).
-
-	// LOCAL tImpact TO 0.
-	// IF vVert >= 0 {
-	// 	IF accelVert >= 0 {
-	// 		// TWR >= 1: Rakete steigt unendlich
-	// 		SET tImpact TO 0.
-	// 	}
-	// 	else {
-	// 		// Berechne Scheitelhöhe und zusätzliche Fallzeit
-	// 		LOCAL hAdditional TO (vVert^2) / (2 * accelVert).
-	// 		LOCAL hTotal TO heightAboveTerrain + hAdditional.
-	// 		if vVert^2 + 2 * accelVert * hTotal < 0 {
-	// 			SET tImpact TO 0.
-	// 		}
-	// 		ELSE {
-	// 			SET tImpact TO (-vVert + SQRT(vVert^2 + 2 * accelVert * hTotal)) / accelVert.
-	// 		}
-	// 	}
-	// }
-	// ELSE {
-	// 	if vVert^2 + 2 * accelVert * heightAboveTerrain < 0 {
-	// 		SET tImpact TO 0.
-	// 	}
-	// 	else {
-	// 		SET tImpact TO (-vVert + SQRT(vVert^2 + 2 * accelVert * heightAboveTerrain)) / accelVert.
-	// 	}
-	// }
-	// LOCAL impactLat TO lat + (latVel * tImpact / SHIP:BODY:RADIUS) * (180 / CONSTANT:PI).
-	// LOCAL impactLng TO lng + (lngVel * tImpact / (SHIP:BODY:RADIUS * COS(lat * CONSTANT:PI / 180))) * (180 / CONSTANT:PI).
-
-	// LOCAL targetGeo to BODY:GEOPOSITIONLATLNG(impactLat, impactLng).
-	// LOCAL targetVector to targetGeo:position.
-	LOCAL upVector to ship:geoposition:altitudeposition(ship:altitude+1000):normalized - ship:position.
-	LOCAL vecGrav TO SHIP:SENSORS:GRAV.
-	GLOBAL vGrav TO VECDRAWARGS(v(10,0,0), vecGrav * 100, YELLOW, "SHIP:SENSORS:GRAV", 1, TRUE).
-
-	GLOBAL vAcc TO VECDRAWARGS(v(10,0,0), SHIP:SENSORS:ACC * 100, YELLOW, "SHIP:SENSORS:ACC", 1, TRUE).
-	
-	LOCAL vecThrust TO (SHIP:FACING:VECTOR * SHIP:thrust) / ship:mass. 
-	GLOBAL vThrust TO VECDRAWARGS(v(0,0,0), vecThrust * 10, YELLOW, "vecThrust", 1, TRUE).	
-	LOCAL vecIsolated TO SHIP:SENSORS:ACC - vecThrust - vecGrav.  // Gravitation isolieren
-	GLOBAL vIsolated TO VECDRAWARGS(v(0,0,0), vecIsolated * 100, YELLOW, "vecIsolated", 1, TRUE).
-
-	LOCAL velAccel TO -vecGrav:mag. //VDOT(SHIP:sensors:acc, upVector). //vecGrav:mag.//VDOT(grav, BODY:UP:vector).
-	LOCAL accelVert2 TO VDOT(vecIsolated, upVector). //vecGrav:mag.//VDOT(grav, BODY:UP:vector).
-	// LOCAL accelVert TO grav:z. //acc:Z - grav:Z.  // Effektive Beschleunigung in Z-Richtung
-	LOCAL hAboveTerrain TO SHIP:ALTITUDE - max(0, _target:terrainheight).
-	LOCAL velVert TO ship:verticalspeed. //vdot(SHIP:VELOCITY:orbit, BODY:UP:vector).
-
-	// Berechne die Einschlagzeit (nur positive Lösung verwenden)
-	LOCAL tImpact TO 0.
-	IF velVert >= 0 {
-    IF velAccel >= 0 {
-			SET tImpact TO 0. // TWR >= 1: Rakete steigt unendlich
-		}
-		ELSE {
-			// Berechne Scheitelhöhe und zusätzliche Fallzeit
-			LOCAL hAdditional TO (velVert^2) / (2 * velAccel).
-			LOCAL hTotal TO hAboveTerrain + hAdditional.
-			LOCAL rooted to velVert^2 + 2 * velAccel * hTotal.
-			IF rooted < 0 {
-					SET tImpact TO 0.
-			}
-			ELSE {
-					SET tImpact TO (-velVert + SQRT(rooted)) / velAccel.
-			}
-		}
-	}
-	ELSE {
-		IF velVert^2 + 2 * velAccel * hAboveTerrain < 0 {
-			SET tImpact TO 0.
-		} ELSE if velAccel = 0 {
-			SET tImpact TO hAboveTerrain / abs(velVert).
-		} ELSE {
-			SET tImpact TO (-velVert + SQRT(velVert^2 + 2 * velAccel * hAboveTerrain)) / velAccel.
-		}
-	}
-		
-	// LOCAL tImpact to (tTime + tStep) - time:Seconds.
-	LOCAL posImpact TO (SHIP:VELOCITY:surface * tImpact).
-	LOCAL geoImpact TO BODY:GEOPOSITIONOF(posImpact).
-	LOCAL posGeoImpact to geoImpact:altitudeposition(max(0, geoImpact:terrainheight)).
-	LOCAL posDiff to posGeoImpact - _target:position.
-	// GLOBAL vGeoDiff to VECDRAWARGS(_target:position, posDiff, YELLOW, "geoDiff", 1, TRUE).
-	LOCAL northDiff to VDOT(posDiff, SHIP:north:vector).
-	LOCAL eastDiff to VDOT(posDiff, VCRS(ship:up:vector, ship:north:vector)).
-
-	IF tImpact = 0 {
-		DebugLive("impact=0, twr=" + round(_twr) + ", hAboveTerrain=" + round(hAboveTerrain) + "   ", 7).
-		DebugLive("vVert=" + round(velVert, 2) + " i=" + round(1) + "  ", 8).
-		DebugLive("accelVert=" + round(velAccel, 2) + " accelVert2=" + round(accelVert2, 2) + "   ", 9).
-		return.
-	}
-	DebugLive("impact=" + round(tImpact, 1) + "s, twr=" + round(_twr) + ", hAboveTerrain=" + round(hAboveTerrain) + "   ", 7).
-	DebugLive("vVert=" + round(velVert, 2) + " i=" + round(i) + "  ", 8).
-	DebugLive("accelVert=" + round(velAccel, 2) + " accelVert2=" + round(accelVert2, 2) + "   ", 9).
-	DebugLive("northDiff=" + round(northDiff, 2) + " eastDiff=" + round(eastDiff, 2) + "   ", 10).
-
-	GLOBAL vDescentTarget1 TO VECDRAWARGS(posGeoImpact, upVector * 100, YELLOW, "posGeoImpact", 1, TRUE).
-	GLOBAL vDescentTarget11 to vecdrawargs(v(0,0,0), posGeoImpact, YELLOW, "target", 1, true).
+function AERO_VECTOR {
+	LOCAL vecThrust TO (SHIP:FACING:VECTOR * SHIP:thrust) / ship:mass.
+	return ship:sensors:acc - vecThrust.
 }
 	// LOCAL vecPrediction to positionAt(SHIP, time:seconds + tImpact).
 	// GLOBAL vDescentTarget2 TO VECDRAWARGS(posImpact, upVector * 100, YELLOW, "posImpact", 1, TRUE).
@@ -335,3 +228,122 @@ function DebugDescent {
 
 	// GLOBAL vDescentTarget12 to vecdrawargs(v(0,0,0), (ship:position - targetVector), YELLOW, "ship-target", 1, true).
 	// GLOBAL vDescentTarget22 to vecdrawargs(v(0,0,0), posImpact, YELLOW, "ship-target2", 1, true).
+
+FUNCTION ROTATE_IN_PLANE {
+  PARAMETER vecA, vecB, angleFactor.
+
+  // 1. Normal to AB plane
+  LOCAL N IS VCRS(vecA, vecB):vec():normalized().
+  DRAW_PLANE(N).
+
+  // 2. Angle between A and B
+  LOCAL crossMag IS VCRS(vecA, vecB):MAG().
+  LOCAL dotProd IS VDOT(vecA, vecB).
+  LOCAL angle IS ARCTAN2(crossMag, dotProd).
+
+  // 3. Rotation angle inside the AB plane
+  LOCAL rotAngle IS angleFactor * angle.
+
+  // 4. Rodrigues' rotation
+  LOCAL cosT IS COS(rotAngle).
+  LOCAL sinT IS SIN(rotAngle).
+
+  LOCAL term1 IS vecB * cosT.
+  LOCAL term2 IS VCRS(N, vecB) * sinT.
+  LOCAL term3 IS N * (VDOT(N, vecB) * (1 - cosT)).
+
+  RETURN term1 + term2 + term3.
+}
+
+FUNCTION PROJECT_TO_HORIZONTAL {
+  PARAMETER vecA.
+
+  LOCAL vecNormal IS SHIP:UP:VECTOR.
+  LOCAL projected IS vecA - VDOT(vecA, vecNormal) * vecNormal.
+  RETURN projected:NORMALIZED().
+}
+
+FUNCTION PROJECT_TO_PLANE {
+  PARAMETER vecA, vecB.
+
+  LOCAL vecNormal IS VCRS(vecA, vecB):NORMALIZED().
+  LOCAL projected IS vecA - VDOT(vecA, vecNormal) * vecNormal.
+  RETURN projected:NORMALIZED().
+}
+
+FUNCTION TIMEWARP_STOP {
+  IF KUNIVERSE:TIMEWARP:RATE > 1 {
+    SET KUNIVERSE:TIMEWARP:RATE TO 1.
+  }
+}
+
+FUNCTION DRAW_PLANE {
+  PARAMETER normal.
+  parameter origin to v(0, 0, 0).
+  parameter size to 50.
+  parameter color to rgb(1, 0.75, 1).
+
+  LOCAL normalUnit IS normal:NORMALIZED.
+
+  // Create two perpendicular vectors in the plane
+  // Find a vector that's not parallel to the normal
+  LOCAL tempVec IS V(1, 0, 0).
+  IF ABS(VDOT(normalUnit, tempVec)) > 0.9 {
+    SET tempVec TO V(0, 1, 0).
+  }
+
+  // Create first vector in plane (perpendicular to normal)
+  LOCAL vec1 IS VCRS(normalUnit, tempVec):NORMALIZED * size.
+  LOCAL vec2 IS VCRS(normalUnit, vec1):NORMALIZED * size.
+
+  // Draw the normal vector
+  LOCAL normalDraw IS VECDRAW(
+    origin,
+    normalUnit * size,
+    RGB(1, 0.5, 1),
+    "Normal",
+    1,
+    TRUE
+  ).
+
+  // Draw plane outline as a square
+  LOCAL corner1 IS origin + vec1 + vec2.
+  LOCAL corner2 IS origin + vec1 - vec2.
+  LOCAL corner3 IS origin - vec1 - vec2.
+  LOCAL corner4 IS origin - vec1 + vec2.
+
+  // Draw the four edges of the plane
+  LOCAL edge1 IS VECDRAW(corner1, corner2 - corner1, color, "", 1, TRUE).
+  LOCAL edge2 IS VECDRAW(corner2, corner3 - corner2, color, "", 1, TRUE).
+  LOCAL edge3 IS VECDRAW(corner3, corner4 - corner3, color, "", 1, TRUE).
+  LOCAL edge4 IS VECDRAW(corner4, corner1 - corner4, color, "", 1, TRUE).
+
+  // Draw diagonals to make it clearer
+  LOCAL diag1 IS VECDRAW(corner1, corner3 - corner1, color, "", 1, TRUE).
+  LOCAL diag2 IS VECDRAW(corner2, corner4 - corner2, color, "", 1, TRUE).
+
+  // Return list of all drawn vectors so they can be cleared later
+  RETURN LIST(normalDraw, edge1, edge2, edge3, edge4, diag1, diag2).
+}
+
+// Helper function to clear drawn plane
+FUNCTION CLEAR_PLANE_DRAWING {
+  PARAMETER drawingList.
+  
+  FOR vecDraw IN drawingList {
+    SET vecDraw:SHOW TO FALSE.
+  }
+}
+
+function DRAG_GET {
+  parameter _alt is ship:altitude.
+  lock density_1 to _alt / ((-1)*5000).
+  lock density to 1.221 * (2.7183^density_1).
+  local surfSpeed to ((velocity:surface:x^2)+(velocity:surface:y^2)+(velocity:surface:z^2))^.5.
+  local dynamicPressure to .5*density*(surfSpeed^2).
+  local surfaceArea to ship:mass*.008.
+
+  local drag to surfaceArea * dynamicPressure.
+  // print "Drag: " + round(drag) + "=" + round(surfaceArea, 2) + "*" + round(dynamicPressure) + "  @" + round(surfSpeed) + "=" + round(ship:groundspeed) + "    " at (0, 33).
+  return drag.
+}

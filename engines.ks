@@ -1,6 +1,6 @@
 run once "system.ks".
 
-function HasFlameout {
+function engines_has_flameout {
 	local isFlameout to false.
 	FOR eng IN ship:engines {
 		if eng:flameout {
@@ -11,7 +11,7 @@ function HasFlameout {
 }
 
 //Engine Lists
-function GetLiquidEngines {
+function engines_get_liquid {
 	local liquid to list().
 	local solid to list().
 	FOR eng IN ship:engines {
@@ -26,7 +26,7 @@ function GetLiquidEngines {
 }
 
 //thrust
-function Get {
+function thrust_get {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:thrust > 0 {
@@ -36,7 +36,7 @@ function Get {
 	return sumThrust.
 }
 
-function GetMax {
+function thrust_max {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:maxthrust > 0 {
@@ -46,7 +46,7 @@ function GetMax {
 	return sumThrust.
 }
 
-function GetPossible {
+function thrust_possible {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:possiblethrust > 0 {
@@ -58,7 +58,7 @@ function GetPossible {
 
 
 //SOLID
-function GetSolid {
+function thrust_get_solid {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:ignition {
@@ -70,11 +70,11 @@ function GetSolid {
 	return sumThrust.
 }
 
-function HasSolid {
-	return GetSolid() > 0.
+function thrust_has_solid {
+	return thrust_get_solid() > 0.
 }
 
-function GetSolidMax {
+function thrust_get_solid_max {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if not eng:allowshutdown and eng:maxthrust > 0 {
@@ -84,12 +84,12 @@ function GetSolidMax {
 	return sumThrust.
 }
 
-function HasSolidMax {
-	return GetSolidMax() > 0.
+function thrust_has_solidMax {
+	return thrust_get_solid_max() > 0.
 }
 
 //
-function GetLiquid {
+function thrust_get_liquid {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:liquidfuel > 0 and eng:thrust > 0 {
@@ -99,11 +99,11 @@ function GetLiquid {
 	return sumThrust.
 }
 
-function HasLiquid {
-	return GetLiquid() > 0.
+function thrust_has_liquid {
+	return thrust_get_liquid() > 0.
 }
 
-function GetLiquidMax {
+function thrust_get_liquid_max {
 	local sumThrust to 0.
 	FOR eng IN ship:engines {
 		if eng:allowshutdown and eng:maxthrust > 0 {
@@ -113,11 +113,11 @@ function GetLiquidMax {
 	return sumThrust.
 }
 
-function HasLiquidMax {
-	return GetLiquidMax() > 0.
+function thrust_has_liquid_max {
+	return thrust_get_liquid_max() > 0.
 }
 
-function ThrustForAllEngines {
+function thrust_all_engines {
 	parameter pressure is body:atm:altitudepressure(ship:altitude).
 
 	local totalThrust is 0.
@@ -127,15 +127,8 @@ function ThrustForAllEngines {
 
 	return totalThrust.
 }
-function ListThrust {
-	parameter pressure is body:atm:altitudepressure(ship:altitude).
 
-	for engine in SHIP:ENGINES {
-		PRINT engine:name + ": " + engine:possiblethrustat(pressure) + "kN".
-	}
-}
-
-function ThrustForStage {
+function thrust_for_stage {
 	parameter stageNumber is stage:number.
 	parameter pressure is body:atm:altitudepressure(ship:altitude).
 
@@ -149,12 +142,12 @@ function ThrustForStage {
 	return totalThrust.
 }
 
-function GetTwrForThrust {
+function twr_from_thrust {
 	parameter _thrust.
 	return _thrust / (ship:mass * ship:body:mu / (ship:body:radius + ship:altitude)^2).
 }
 
-FUNCTION GetThrottleForTwr {
+FUNCTION throttle_from_twr {
 	parameter twrDesired is 2.
 	parameter pressure is body:atm:altitudepressure(ship:altitude).
 
@@ -171,15 +164,16 @@ FUNCTION GetThrottleForTwr {
 	}
 
 	if liquid = 0 {
-		// DebugLive("Throttle: " + round(100*throttle) + " solid burn.").
+		// debug_live("Throttle: " + round(100*throttle) + " solid burn.").
 		return 0.
 	} else {
 		LOCAL gravity to GetGravity().
 		LOCAL massNeeded to (twrDesired * gravity * ship:mass).
 		LOCAL liquidNeeded to massNeeded - solid.
-		LOCAL liquidThrottle to choose (liquidNeeded / liquid) if pressure > 0.005 else 1.
+		// LOCAL liquidThrottle to choose (liquidNeeded / liquid) if pressure > 0.005 else 1.
+		LOCAL liquidThrottle to (liquidNeeded / liquid).
 		
-		// DebugLive("Throttle: " + round(100*liquidThrottle) + " mass needed:" + round(massNeeded) + " S:" + round(solid) + " L:" + round(liquid) + " G:" + round(gravity, 2) + " P:" + round(airPressure, 2)).
+		// debug_live("Throttle: " + round(100*liquidThrottle) + " mass needed:" + round(massNeeded) + " S:" + round(solid) + " L:" + round(liquid) + " G:" + round(gravity, 2) + " P:" + round(airPressure, 2)).
 		return liquidThrottle. 
 	}.
 }
@@ -188,12 +182,12 @@ function GetGravity {
 	return ship:body:mu / (ship:body:radius + ship:altitude)^2.
 }
 
-function LockThrottleTwr {
+function throttle_lock_twr {
 	parameter _twr TO 1.75.
-	LOCK throttle TO GetThrottleForTwr(_twr).
+	LOCK throttle TO throttle_from_twr(_twr).
 }
 
-function SetEngineMode {
+function engines_set_mode {
 	parameter _allEngines is true.
 
 	LOCAL engines1 is ship:partsnamed("BFRenginesB").

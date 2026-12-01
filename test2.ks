@@ -15,24 +15,12 @@ FOR eng IN ship:ENGINES {
 // AwaitAnyKey().
 print "---------------------------".
 
-function calculateThrustForStage {
-    parameter stageNumber.
-    local totalThrust is 0.
-
-    for engine in SHIP:ENGINES {
-        if engine:STAGE = stageNumber {
-            set totalThrust to totalThrust + engine:MAXTHRUST.
-        }
-    }
-    
-    return totalThrust.
-}
 
 FROM {local nStage is STAGE:NUMBER.}
 UNTIL nStage = 0
 STEP { set nStage to nStage - 1.}
 DO {
-    local thrustInStage is calculateThrustForStage(nStage).
+    local thrustInStage is thrust_for_stage(nStage).
     local delta to ship:STAGEDELTAV(nStage).
 
     print "Stage " + nStage + ":".

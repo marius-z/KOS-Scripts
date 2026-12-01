@@ -23,9 +23,9 @@ FUNCTION SteerAnglePitch {
 	LOCK STEERING TO heading(_angle, 90 + _pitch, -90).
 
 	if _debug {
-		DebugLive("angle=" + round(_angle), 3).
-		DebugLive("pitch=" + round(_pitch), 4).
-		DebugLive("steer=" + STEERING, 5).
+		debug_live("angle=" + round(_angle), 3).
+		debug_live("pitch=" + round(_pitch), 4).
+		debug_live("steer=" + STEERING, 5).
 	}
 }
 
@@ -37,8 +37,8 @@ FUNCTION SteerPitch {
 	LOCK STEERING to ANGLEAXIS(_pitch, head:starvector) * head.
 
 	if _debug {
-		DebugLive("pitch=" + round(_pitch), 5).
-		DebugLive("steer=" + STEERING, 6).
+		debug_live("pitch=" + round(_pitch), 5).
+		debug_live("steer=" + STEERING, 6).
 	}
 }
 
@@ -56,7 +56,7 @@ FUNCTION SteerLatLon {
 	set upCopy:direction to upUnitVec:direction.
 	LOCK STEERING to ANGLEAXIS(_pitch, northUnitVec) * upUnitVec:direction.
 
-	LOCAL xDbg to 42.
+	LOCAL xDbg to 36.
 	if _debug {
 		PRINT "angle=" + round(angle) at(xDbg, 3).
 		PRINT "pitch=" + round(_pitch) at(xDbg, 4).

@@ -12,6 +12,9 @@ lock desired_obt_vel to desired_obt_vector * desired_obt_speed.
 lock correction_vector to desired_obt_vel - ship:velocity:orbit.
 local correction_vector_initial to correction_vector.
 
+local burn_duration to correction_vector_initial:mag / (ship:maxthrust / ship:mass).
+print "Burn estimate: " + round(burn_duration) + "s".
+
 lock steering to correction_vector.
 
 until false {
@@ -54,8 +57,7 @@ until false {
 	}
 
   // print some diagnostics info
-  print "dir: " + correction_vector:direction + "    " at (40, 1).
-  print "mag: " + round(correction_vector:mag, 3) + "    " at (40, 2).
+  print "correction:magnitude: " + round(correction_vector:mag, 2) + "    " at (40, 2).
 
   // wait a physics tick
   wait until true.

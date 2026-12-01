@@ -8,6 +8,14 @@
 //   minOutput - Minimum output value (for clamping)
 //   maxOutput - Maximum output value (for clamping)
 
+// Example usage:
+// Create a PID controller for altitude control
+// pidAlt is PIDController(0.1, 0.01, 0.05, 1000, -1, 1).
+// 
+// In a control loop:
+// set throttleCommand to pidAlt:update(ship:altitude).
+// set ship:control:pilotmainthrottle to throttleCommand.
+
 function PIDController {
     parameter kP, kI, kD, setpoint, minOutput, maxOutput.
     
@@ -69,11 +77,3 @@ function PIDController {
         }
     ).
 }
-
-// Example usage:
-// Create a PID controller for altitude control
-// pidAlt is PIDController(0.1, 0.01, 0.05, 1000, -1, 1).
-// 
-// In a control loop:
-// set throttleCommand to pidAlt:update(ship:altitude).
-// set ship:control:pilotmainthrottle to throttleCommand.

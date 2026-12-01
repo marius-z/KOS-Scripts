@@ -1,5 +1,5 @@
 run once "engines.ks".
-run once "AltitudeCalculator.ks".
+run once "TargetAltitude.ks".
 run once "trajectories.ks".
 run once "geo.ks".
 run once "gear.ks".
@@ -9,16 +9,25 @@ run once "system.ks".
 run once "wait.ks".
 run once "file.ks".
 run once "steering.ks".
+run once "DebugList.ks".
+run once "FuelJuggler.ks".
+run once "angle-of-attack.ks".
 clearScreen.
 
-LOCAL facingStart to ship:facing.
-// LOCAL vfacingStart TO VECDRAWARGS(v(0, 0, 0),{ return facingStart:forevector * 20. },{ return RGBA(1, 1, RANDOM(), 1). },"facingStart",1,true).
 parameter headingStart is 180. //TODO: read from ship
 parameter headingFlight is 90.
 
-SET STEERINGMANAGER:showfacingvectors TO TRUE.
+local facingStart to ship:facing.
+local ship_bounds to ship:bounds.
+
+global v_aero to vecDraw(v(0, 0, 0), {return 10*(ship:sensors:acc-(SHIP:FACING:VECTOR * SHIP:thrust / ship:mass)).}, yellow, "aero", 1, true).
+
+// SET STEERINGMANAGER:torqueepsilonmax TO 0.1. // D: 0.001
+// SET STEERINGMANAGER:torqueepsilonmin TO 0.02. // D: 0.0002
+// SET STEERINGMANAGER:showfacingvectors TO TRUE.
 // SET STEERINGMANAGER:showangularvectors TO TRUE.
 // SET STEERINGMANAGER:showsteeringstats TO TRUE.
+
 LOCAL apTarget is 150 *1000.
 LOCAL altTarget is 60 *1000.
 LOCAL altAtmosphere is 20 * 1000.
@@ -26,25 +35,12 @@ LOCAL velTarget is 1500.
 LOCAL altStart is 9000.
 LOCAL velStart is 1.
 LOCAL twrDesired to 1.5.
+LOCAL suicideThrottle to 0.95.
 
 LOCAL geoStart to SHIP:geoposition.
 TR_SetTarget(geoStart).
-LOCAL v_geoStart to vecDrawArgs({ return geoStart:position. }, { return geoStart:altitudeposition(1000) - geoStart:position. }, magenta, "geoStart", 1, true).
-LOCK lngDiff TO SHIP:longitude - geoStart:LNG.
-LOCK latDiff TO SHIP:latitude - geoStart:LAT.
+
 LOCK steeringDifference to vectorAngle(SHIP:FACING:FOREVECTOR, STEERINGMANAGER:TARGET:FOREVECTOR).
-
-FUNCTION TransferFuel {
-	parameter _sourceTag IS "botTank".
-	parameter _destinationTag IS "topTank".
-
-	SET sourceParts to SHIP:partsdubbed(_sourceTag).
-	SET destinationParts to SHIP:PARTSDUBBED(_destinationTag).
-	GLOBAL foo TO TRANSFERALL("liquidfuel", sourceParts, destinationParts).
-	SET foo:ACTIVE to TRUE.
-	GLOBAL foo2 TO TRANSFERALL("oxidizer", sourceParts, destinationParts).
-	SET foo2:ACTIVE to TRUE.
-}
 
 FUNCTION HandlePitch2 {
 	function lerpPitch {
@@ -64,207 +60,290 @@ FUNCTION HandlePitch2 {
 	LOCAL densPitch to lerpPitch(densityLinear).
 	
 	LOCAL retPitch to (apoapsisPitch*1 + altitudePitch*6 + atmospherePitch*2 + densPitch*1) / 10.
-	SET retPitch to choose -90 if retPitch < -90 or altitude > 60000 else retPitch.
+	SET retPitch to choose -90 if retPitch < -90 or ship:altitude > 60000 else retPitch.
 	
-	LOCAL xDbg2 to 36.
-	PRINT "tApo:" + round(eta:apoapsis, 1) + "  " at(xDbg2, 6).
-	PRINT "apo: " + round(apoapsisPitch, 1) + "  " at(xDbg2, 7).
-	PRINT "alt: " + round(altitudePitch, 1) + "  " at(xDbg2, 8).
-	PRINT "vel: " + round(velocityPitch, 1) + "  " at(xDbg2, 9).
-	PRINT "dens:" + round(densPitch, 1) + "  " at(xDbg2, 10).
-	PRINT "atmo:" + round(atmospherePitch, 1) + "  " at(xDbg2, 11).
-	PRINT "ret: " + round(retPitch, 1) + "  " at(xDbg2, 12).
+	// DebugList:debugKeyValue("apo", round(apoapsisPitch, 1)).
+	// DebugList:debugKeyValue("alt", round(altitudePitch, 1)).
+	// DebugList:debugKeyValue("vel", round(velocityPitch, 1)).
+	// DebugList:debugKeyValue("dens", round(densityLinear, 1)).
+	// DebugList:debugKeyValue("atmo", round(atmospherePitch, 1)).
+	// DebugList:debugKeyValue("ret", round(retPitch, 1)).
 	
 	SteerAnglePitch(headingFlight, retPitch).
 }
+
 ////////////////////////////////////////////////////////////////////////////
 // Main program
 ////////////////////////////////////////////////////////////////////////////
 // EnableCamera().
 // PrintActions("BFRenginesB").
-SetEngineMode(true).
-EnableDebugVectors().
+// geo_debug_vecdraw().
+engines_set_mode(true).
 SteerAnglePitch(headingFlight, -0.33).
+
+local juggler to FuelJuggler(list("topTank", "centerTank", "botTank"), ship_bounds).
+local jugglerTarget to 0.
+
+hud_success("Liftoff.").
 STAGE.
 LOCK THROTTLE TO 1.
-WAIT UNTIL SHIP:ALTITUDE > 150.
+UNTIL SHIP:ALTITUDE > 1000 {
+  throttle_lock_twr(twrDesired).
+}
 SET altStart to SHIP:ALTITUDE.
 SET velStart to SHIP:VELOCITY:SURFACE:MAG.
 
-Success("Curving east. Target Apoapsis " + round(apTarget) + "m.").
-// UNTIL altitude > 30000 {
-UNTIL ship:body:atm:altitudepressure(ship:altitude) < 0.005 {
-	DebugGeo(geoStart).
-	HandlePitch2().
-	LockThrottleTwr(twrDesired).
+hud_success("Curving east. Target Apoapsis " + round(apTarget) + "m.").
+UNTIL ship:body:atm:altitudepressure(ship:altitude) < 0.002 {
+  // Start timing
+  LOCAL tStart TO TIME:SECONDS.
+
+  HandlePitch2().
+  throttle_lock_twr(twrDesired).
+  juggler:BalanceStep(jugglerTarget).
+
+  LOCAL tEnd TO TIME:SECONDS.
+
+  print round((tEnd - tStart)*1000) + "ms        " at (0, 0).
 	wait 0.
 }
 
-Success("Separating Booster Stage.").
+hud_success("Separating Booster Stage.").
+TIMEWARP_STOP().
 getVoice(0):PLAY(LIST(SLIDENOTE("C5", "F5", 0.45, 0.5), NOTE("R", 0.2, 0.25))).
 lock throttle to 0.
 lock steering to "kill".
-wait 3.
+wait 1.
 IF PROCESSOR("upper_stage"):CONNECTION:SENDMESSAGE("separate") {
-  PRINT "upper_stage separate sent!".
+  PRINT "upper_stage:separate sent!".
 }
-WAIT 2.
+wait 0.1.
+set ship_bounds to ship:bounds.
+juggler:SetBounds(ship_bounds).
+juggler:Initialize().
+juggler:BalanceStep(jugglerTarget).
+wait 1.
 
-Success("Return Boost: Turning west.").
+hud_success("Turning west for boostback.").
 RCS ON.
 SteerAnglePitch(headingFlight, 0).
-WAIT UNTIL steeringDifference < 10.
-SteerAnglePitch(headingFlight, 60).
-WAIT UNTIL steeringDifference < 10.
-SteerAnglePitch(headingFlight, 95).
-WAIT UNTIL steeringDifference < 5.
-LOCK STEERING TO "kill".
-wait 0.5.
+WAIT UNTIL steeringDifference < 40.
+SteerAnglePitch(headingFlight, 45).
+WAIT UNTIL steeringDifference < 40.
+SteerAnglePitch(headingFlight, 90).
+WAIT UNTIL steeringDifference < 30.
+// LOCK STEERING TO "kill".
+// wait 0.5.
 RCS OFF.
 steeringManager:resetpids().
 
-LOCAL offsetEast to VDOT(geoStart:altitudeposition(ship:altitude) - SHIP:POSITION, VCRS(ship:up:vector, ship:north:vector)).
-Success("Boostback: started. v=" + round(GetLngSpeed()) + " east=" + round(offsetEast)).
-LockThrottleTwr(0.25).
-LOCAL dBoostBack to abs(offsetEast) / 2.5.
+hud_success("Boostback started. v=" + round(geo_lng_velocity())).
+DebugList:clearCategories().
+
+LOCK eastVector to VCRS(ship:up:vector, ship:north:vector).
+LOCAL eastOffset to VDOT(geoStart:altitudeposition(ship:altitude) - SHIP:POSITION, eastVector).
+LOCK throttle to 0.4.
+LOCAL dBoostBack to abs(eastOffset) / 4.
+
+LOCAL vecTarget to geoStart:altitudeposition(ship:altitude).
+LOCAL vecShipToTarget to vecTarget - SHIP:POSITION.
+LOCAL vecShipToTargetLast to vecShipToTarget.
+
+LOCAL vecImpact to TR_ImpactPos():altitudeposition(ship:altitude).
+LOCAL vecImpactLast to vecImpact.
+
+LOCAL vecImpactToTarget to vecTarget - vecImpact.
+
+LOCAL eastFromImpactInitial to VDOT(vecImpactToTarget, eastVector).
 LOCAL endBoostback to false.
 UNTIL endBoostback {
-	DebugGeo(geoStart).
-	TR_Debug().
-	
-	LOCK STEERING TO (2 * heading(headingFlight, 90 + 95, -90):forevector) + (1 * TR_GetCorrectedVector()).
+	// LOCAL upVelocity to VDOT(ship:velocity:surface, ship:up:vector).
+	// LOCAL pitchDown to 6 * Clamp01(upVelocity/100).
+	// LOCK STEERING TO heading(headingFlight, 180 + pitchDown, -90).
+  
+	LOCAL geoImpact to TR_ImpactPos().
+	SET vecImpact to geoImpact:altitudeposition(max(0, geoImpact:terrainheight)).
+  SET vecImpactBeacon to geoImpact:altitudeposition(ship:altitude).
 
-	LOCAL vecFromShip to geoStart:altitudeposition(ship:altitude) - SHIP:POSITION.
-	// LOCAL northFromShip to VDOT(vecFromShip, SHIP:north:vector).
-	LOCAL eastfromShip to VDOT(vecFromShip, VCRS(ship:up:vector, ship:north:vector)).
-	LOCAL vecFromImpact to geoStart:altitudeposition(ship:altitude) - TR_ImpactPos():altitudeposition(ship:altitude).
-	// LOCAL northFromImpact to VDOT(vecFromImpact, SHIP:north:vector).
-	LOCAL eastFromImpact to VDOT(vecFromImpact, VCRS(ship:up:vector, ship:north:vector)).
+  LOCAL localEast to -(vecImpactBeacon - SHIP:POSITION):normalized().
+  // LOCAL localUp to (ship:up:vector + (vecImpactBeacon - vecImpact):normalized()):normalized().
+  // LOCAL localNorth to VCRS(localEast, localUp).
+  
+  SET vecTarget to geoStart:altitudeposition(ship:altitude).
+  SET vecShipToTarget to PROJECT_TO_HORIZONTAL(vecTarget - SHIP:POSITION).
+  SET vecShipToTargetLast to vecShipToTarget.
 
-	LOCAL throttleFactor to Clamp(0.1, 1, abs(eastFromImpact) / dBoostBack).
-	LockThrottleTwr(throttleFactor).
+  LOCAL vecImpactDelta to PROJECT_TO_HORIZONTAL(vecImpact - vecImpactLast).
+  SET vecImpactLast to vecImpact.
+  
+  LOCAL vecPrograde to PROJECT_TO_HORIZONTAL(ship:srfprograde:forevector).
+  LOCAL isProgradeTowardsTarget to VDOT(vecShipToTarget, vecPrograde) > 0.
 
-	SET endBoostback to false.
-	if eastfromShip < 0 {
-		SET endBoostback to eastFromImpact > -dBoostBack.
-	}
-	else {
-		SET endBoostback to eastFromImpact < dBoostBack.
-	}
+  if not isProgradeTowardsTarget {
+    LOCK STEERING TO vecShipToTarget.
+  }
+  else {
+    LOCAL vecCorrected to ROTATE_IN_PLANE(vecPrograde, vecShipToTarget, 0.5).
+    LOCK STEERING TO vecCorrected:normalized().
+    GLOBAL v_Corrected to vecDrawArgs(v(0,0,0), vecCorrected:normalized() * 75, rgb(1.0, 0, 0.5), "vecCorrected", 1, true).
+  }
+
+  GLOBAL v_impactDelta to vecDrawArgs(v(0,0,0), vecImpactDelta:normalized() * 50, rgb(1.0, 0, 0), "vecImpactDelta", 1, true).
+  GLOBAL v_shipToTarget to vecDrawArgs(v(0,0,0), vecShipToTarget:normalized() * 50, rgb(1.0, 0.5, 0), "vecShipToTarget", 1, true).
+  
+  SET vecImpactToTarget to vecTarget - vecImpact.
+  LOCAL eastFromImpact to VDOT(vecImpactToTarget, localEast).
+	SET endBoostback to
+    choose eastFromImpact > -dBoostBack
+    if eastFromImpactInitial < 0
+    else eastFromImpact < dBoostBack.
 	WAIT 0.
 }
-Success("Boostback: done. v=" + round(GetLngSpeed()) + " east=" + round(offsetEast)).
-EnableAirbrakes().
-TransferFuel().
 LOCK STEERING TO "kill".
 LOCK THROTTLE TO 0.
+juggler:BalanceStep(jugglerTarget).
+hud_success("Boostback: done. v=" + round(geo_lng_velocity()) + " east=" + round(eastOffset)).
 
-WAIT UNTIL SHIP:VERTICALSPEED < 0.
+airbrakes_enable().
+engines_set_mode(false).
 
-Success("Descent: correcting angle").
-RCS ON.
-// UNTIL ship:body:atm:altitudepressure(ship:altitude) > 0.2 {
-// 	LOCAL vLat to GetLatSpeed().
-// 	LOCAL vLng to GetLngSpeed().
-// 	// LOCAL latD to ship:geoposition:position - LATLNG(geoStart:lat, geoStart:lng):position.
-// 	LOCAL latDur to 100 * latDiff / vLat.
-// 	LOCAL lngDur to 100 * lngDiff / vLng.
-// 	LOCAL latLinear to Clamp1Minus1((vLat * latDur) / 20).
-// 	LOCAL lngLinear to Clamp1Minus1((vLng * lngDur) / 20).
-// 	LOCAL deg to LinearToHeading(latLinear, lngLinear).
-// 	LOCAL angle to -90 * (lngLinear + latLinear) / 2.
-	
-// 	// SteerAnglePitch(deg, angle).
-// 	SteerAnglePitch(90, -90 * lngLinear).
-// 	DebugLive("lng:Lin=" + round(lngLinear, 3) + " dur=" + round(lngDur, 1) + " v=" + round(GetLngSpeed()) + " dif=" + round(lngDiff, 3), 0).
-// 	DebugLive("lat:Lin=" + round(latLinear, 3) + " dur=" + round(latDur, 1) + " v=" + round(GetLatSpeed()) + " dif=" + round(latDiff, 3), 1).
-// 	DebugLive("deg:" + round(deg) + " angle:" + round(angle), 2).
-// 	DebugDescent(geoStart).
-// 	wait 0.
-// }
-// DebugClean().
+WHEN ship:altitude < 20000 or steeringDifference > 15 THEN { RCS ON. hud_success("RCS ON"). }
 
-Success("Descent: gliding").
-UNTIL ship:altitude < 5000 or abs(lngDiff) < 0.2 {
-	LOCAL vLat to GetLatSpeed().
-	LOCAL vLng to GetLngSpeed().
-	LOCAL latDur to 100 * latDiff / vLat.
-	LOCAL lngDur to 100 * lngDiff / vLng.
-	LOCAL latLinear to Clamp1Minus1((vLat * latDur) / 20).
-	LOCAL lngLinear to Clamp1Minus1((vLng * lngDur) / 20).
-	LOCAL deg to LinearToHeading(latLinear, lngLinear).
-	LOCAL angle to -90 * (lngLinear + latLinear) / 2.
-	
-	SteerAnglePitch(90, -90 * lngLinear).
-	DebugLive("lng:Lin=" + round(lngLinear, 3) + " dur=" + round(lngDur, 1) + " v=" + round(GetLngSpeed()) + " dif=" + round(lngDiff, 3), 0).
-	DebugLive("lat:Lin=" + round(latLinear, 3) + " dur=" + round(latDur, 1) + " v=" + round(GetLatSpeed()) + " dif=" + round(latDiff, 3), 1).
-	DebugLive("deg=" + round(deg) + " angle=" + round(angle), 2).
-	DebugLive("pressure=" + round(ship:body:atm:altitudepressure(ship:altitude), 2), 3).
-	DebugDescent(geoStart).
+LOCAL shipHeight TO 2 * ABS(ship_bounds:relmax:Z - ship_bounds:relmin:Z).
+LOCAL targetAlt to TargetAltitude(geoStart:terrainheight + shipHeight).
+
+hud_success("Gliding. suicideTwr=" + round(twr_from_thrust(suicideThrottle * thrust_all_engines()), 2)).
+LOCAL vNorthMax TO 2000.
+LOCAL vEastMax TO 2000.
+LOCAL dNorthMax TO 1000.
+LOCAL dEastMax TO 1000.
+local vecTarget to geoStart:altitudeposition(targetAlt:getTarget()).
+local vecImpactBeacon to geoStart:altitudeposition(ship:altitude).
+local endGliding to false.
+UNTIL endGliding {
+	juggler:BalanceStep(jugglerTarget).
 	TR_Debug().
-	CalcImpactGeo().
-	WAIT 0.
+  
+  AOA_DEBUG_PRINT().
+
+	LOCAL suicideTwr TO twr_from_thrust(suicideThrottle * thrust_all_engines()).
+	LOCAL suicideAltitude TO (SHIP:VERTICALSPEED^2) / (2 * (suicideTwr * ship:sensors:grav:mag - ship:sensors:grav:mag)).
+	LOCAL suicideAltitude2 to targetAlt:suicideAltitude(suicideThrottle * thrust_all_engines()).
+
+	LOCAL geoImpact to TR_ImpactPos().
+	SET vecImpact to geoImpact:altitudeposition(max(0, geoImpact:terrainheight)).
+  SET vecImpactBeacon to geoImpact:altitudeposition(ship:altitude).
+
+  LOCAL localEast to -(vecImpactBeacon - SHIP:POSITION):normalized().
+  LOCAL localUp to (ship:up:vector + (vecImpactBeacon - vecImpact):normalized()):normalized().
+  LOCAL localNorth to VCRS(localEast, localUp).
+
+	LOCAL vecFromImpact to vecImpact - geoStart:position.
+	LOCAL vecVelocity to ship:velocity:surface.
+
+	LOCAL dImpactNorth to VDOT(vecFromImpact, localNorth).
+	LOCAL dImpactEast to VDOT(vecFromImpact, localEast).
+
+
+	LOCAL vNorth to VDOT(vecVelocity, localNorth).
+	LOCAL vEast to VDOT(vecVelocity, eastVector).
+
+	LOCAL vNorthRelative to choose vNorth if dImpactNorth > 0 else -vNorth.
+	LOCAL vEastRelative to choose vEast if dImpactEast > 0 else -vEast.
+
+	LOCAL dImpactNorthFactor TO Clamp1Minus1(dImpactNorth / dNorthMax).
+	LOCAL dImpactEastFactor TO Clamp1Minus1(dImpactEast / dEastMax).
+
+	LOCAL vNorthFactor TO Clamp1Minus1(vNorthRelative / vNorthMax).
+	LOCAL vEastFactor TO Clamp1Minus1(vEastRelative / vEastMax).
+
+	LOCAL northFactor to Clamp1Minus1((dImpactNorthFactor + vNorthFactor) / 2).
+	LOCAL eastFactor to Clamp1Minus1((dImpactEastFactor + vEastFactor) / 2).
+
+	LOCAL progradeAngle IS VANG(ship:velocity:surface, ship:sensors:grav).
+	set progradeAngle to choose progradeAngle if progradeAngle < 10 else 10 + 0.25*(progradeAngle - 10).
+
+	LOCAL eastAngle to -progradeAngle + (45 * eastFactor).
+	LOCAL northAngle to -30 * northFactor.
+
+  // add distance needed to flip
+  LOCAL velocityDown TO -VDOT(ship:velocity:surface, ship:up:vector).
+  LOCAL distanceToFlip to velocityDown * 4.5.
+  SET suicideAltitude to suicideAltitude + distanceToFlip.
+  SET suicideAltitude2 to suicideAltitude2 + distanceToFlip.
+
+  DebugList:debugkeyValue("drag", round(DRAG_GET())).
+	DebugList:debugKeyValue("progradeAngle", round(progradeAngle)).
+	// DebugList:debugKeyValue("suicideTwr", round(suicideTwr, 2)).
+	DebugList:debugKeyValue("suicideAlt", round(suicideAltitude)).
+	DebugList:debugKeyValue("suicideAlt2", round(suicideAltitude2)).
+	DebugList:debugKeyValue("EAST", round(eastFactor, 2):tostring():padleft(7)).
+	DebugList:debugKeyValue("dImpactEast", round(dImpactEast):tostring():padleft(6) + " " + round(dImpactEastFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("vEast", round(vEast):tostring():padleft(6) + " " + round(vEastFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("eastAngle", round(eastAngle)).
+	DebugList:debugKeyValue("NORTH", round(northFactor, 2):tostring():padleft(7)).
+	DebugList:debugKeyValue("dImpactNorth", round(dImpactNorth):tostring():padleft(6) + " " + round(dImpactNorthFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("vNorth", round(vNorth):tostring():padleft(6) + " " + round(vNorthFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("northAngle", round(northAngle)).
+	
+	if ship:altitude < suicideAltitude and ship:altitude < 10000 {
+		set endGliding to true.
+	}
+	else {		
+		lock steering to heading(90 + northAngle, 180 + eastAngle, 0).
+		WAIT 0.
+	}
 }
+DebugList:clearCategories().
+hud_success("Gliding finished at " + round(ship:altitude) + "m").
 
 getVoice(0):PLAY(LIST(SLIDENOTE("C5", "F5", 0.45, 0.5), NOTE("R", 0.2, 0.25))).
-LOCK throttle to 0.
-SetEngineMode(false).
+STAGE.
 
-Success("Suicide Burn: Waiting.").
-LOCAL shipHeight TO 2 * ABS(ship:bounds:relmax:Z - ship:bounds:relmin:Z).
-LOCAL targetAlt to TargetAltitude(shipHeight).
-LOCAL suicideThrottle to 0.66.
-LOCAL engageBurn to false.
-UNTIL engageBurn {
-	LOCAL grav TO GetGravity().
-	LOCAL twr TO GetTwrForThrust(suicideThrottle * ThrustForAllEngines()).
-	LOCAL h TO ALTITUDE - SHIP:geoposition:terrainheight - shipHeight.
-	LOCAL h_stop TO (SHIP:VERTICALSPEED^2) / (2 * (twr * grav - grav)).
+hud_success("Flip initiated").
+local tFlip to TIME:SECONDS.
+lock steering to ship:up.
+wait until steeringDifference < 45.
+lock throttle to 0.15.
+wait until steeringDifference < 15.
+steeringManager:resetpids().
+hud_success("Flip performed in " + round(TIME:SECONDS - tFlip) + "s").
 
-	LOCAL vLat to GetLatSpeed().
-	LOCAL vLng to GetLngSpeed().
-	DebugLive("h: " + round(h) + ", h_stop: " + round(h_stop) + " twr:" + twr, 0).
-	DebugLive("vLng:" + round(vLng, 3) + " vLat:" + round(vLat, 2), 2).
-	TR_Debug().
-	CalcImpactGeo().
-	WAIT 0.
-	SET engageBurn to h > h_stop.
-}
-
-Success("Suicide Burn: Executing at alt=" + round(ALTITUDE) + "m").
+hud_success("Suicide Burn initiated at alt=" + round(ship:altitude) + "m").
 LOCAL PidAlt TO PIDLoop(0.01, 0.01, 0.001, 0.1, 1).
 SET PidAlt:SETPOINT TO 0.
 
 LOCAL localThrottle TO suicideThrottle.
+LOCK throttle to localThrottle.
 LOCAL hAboveTarget TO targetAlt:above().
 UNTIL hAboveTarget < 5 {
-	SET hAboveTarget TO targetAlt:above().
 	TR_Debug().
-	CalcImpactGeo().
+	SET hAboveTarget TO targetAlt:above().
 
 	// North/East Factor calc
-	LOCAL vNorthMax TO 100.
-	LOCAL vEastMax TO 100.
-	LOCAL dNorthMax TO 1000.
-	LOCAL dEastMax TO 1000.
+	LOCAL vNorthMax TO 150.
+	LOCAL vEastMax TO 150.
+	LOCAL dNorthMax TO 100.
+	LOCAL dEastMax TO 100.
 
 	LOCAL geoImpact to TR_ImpactPos().
 	LOCAL vecImpact to geoImpact:altitudeposition(max(0, geoImpact:terrainheight)).
 	LOCAL vecDiff to vecImpact - geoStart:position.
-	LOCAL dNorth to VDOT(vecDiff, SHIP:north:vector).
 	LOCAL vecVelocity to ship:velocity:surface.
 
+	LOCAL dNorth to VDOT(vecDiff, SHIP:north:vector).
 	LOCAL dEast to -VDOT(vecDiff, VCRS(ship:up:vector, ship:north:vector)).
+
 	LOCAL vNorth to VDOT(vecVelocity, SHIP:north:vector).
 	LOCAL vEast to -VDOT(vecVelocity, VCRS(ship:up:vector, ship:north:vector)).
-	LOCAL vEastRel to vEast.
-	IF dEast < 0 {
-			SET vEastRel TO -vEast.
-	}
-	LOCAL dNorthFactor TO Clamp1Minus1(dNorth / dNorthMax).
-	LOCAL vNorthFactor TO Clamp1Minus1(vNorth / vNorthMax).
 
+	LOCAL vNorthRel to choose vNorth if dNorth > 0 else -vNorth.
+	LOCAL vEastRel to choose vEast if dEast > 0 else -vEast.
+
+	LOCAL dNorthFactor TO Clamp1Minus1(dNorth / dNorthMax).
 	LOCAL dEastFactor TO Clamp1Minus1(dEast / dEastMax).
+
+	LOCAL vNorthFactor TO Clamp1Minus1(vNorthRel / vNorthMax).
 	LOCAL vEastFactor TO Clamp1Minus1(vEastRel / vEastMax).
 
 	IF abs(vEastRel / vEastMax) > 3 {
@@ -279,32 +358,41 @@ UNTIL hAboveTarget < 5 {
 	}
 	LOCAL eastFactor to Clamp1Minus1((dEastFactor + vEastFactor) / 2).
 
+	if abs(vNorthRel / vNorthMax) > 3 {
+		SET vNorthFactor TO vNorthFactor * -2.
+	}
+	ELSE IF abs(vNorthRel / vNorthMax) > 0.5 {
+		IF vNorthFactor > 0 {
+			SET vNorthFactor TO 1 - vNorthFactor.
+		} ELSE {
+			SET vNorthFactor TO -1 - vNorthFactor.
+		}
+	}
+	LOCAL northFactor to Clamp1Minus1((dNorthFactor + vNorthFactor) / 2).
+
 	LOCAL grav TO GetGravity().
-	LOCAL twr TO GetTwrForThrust(localThrottle * ThrustForAllEngines()).
-	LOCAL twrSuicide TO GetTwrForThrust(suicideThrottle * ThrustForAllEngines()).
-	LOCAL twrFactor TO 1 / (1 + abs(eastFactor)).
-	LOCAL hSuicideBurn TO abs((SHIP:VERTICALSPEED^2) / (2 * (twrFactor * twrSuicide * grav - grav))).
-	LOCAL hAboveSuicide to hAboveTarget - hSuicideBurn.
-	LOCAL hCurrentBurn TO abs((SHIP:VERTICALSPEED^2) / (2 * (twrFactor * twr * grav - grav))).
-	LOCAL hAboveCurrent to hAboveTarget - hCurrentBurn.
+	LOCAL twr TO twr_from_thrust(suicideThrottle * thrust_all_engines()).
 
-	// set localThrottle to PidNeu:update(hAboveSuicide).
+	LOCAL suicideAltitude TO abs((SHIP:VERTICALSPEED^2) / (2 * (twr * grav - grav))).
+	LOCAL hAboveSuicide to hAboveTarget - suicideAltitude.
+
   SET localThrottle to PidAlt:UPDATE(TIME:second, hAboveSuicide).
-  LOCK throttle to localThrottle.
-	DebugLive("h: " + round(hAboveTarget), 0).
-	DebugLive("hSuicide: " + round(hSuicideBurn) + " hAboveSuicide:" + round(hAboveSuicide), 1).
-	DebugLive("hCurrent: " + round(hCurrentBurn) + " hAboveCurrent:" + round(hAboveCurrent), 2).
-	DebugLive("twr:" + round(twr, 1) + " twrF:" + round(twrFactor, 1) + " terrain:" + round(SHIP:geoposition:terrainheight), 3).
-	DebugLive("dEastFactor:" + round(dEastFactor, 1) + " vEastFactor:" + round(vEastFactor, 1) + " eastFactor:" + round(eastFactor, 1), 4).
-	DebugLive("dEast:" + round(dEast, 1) + " vEast:" + round(vEast, 1) + " vEastRel:" + round(vEastRel, 1), 5).
-	DebugGeo(geoStart).
+	DebugList:debugKeyValue("hAboveSuicide", round(hAboveSuicide)).
+	DebugList:debugKeyValue("suicideTwr", round(twr, 2)).
+	DebugList:debugKeyValue("suicideAlt", round(suicideAltitude, 2)).
 
-	LOCAL maxAngle to 45.
-	LOCAL angle to maxAngle * - eastFactor.
-	LOCAL lonHeading to 90 - angle.
-	LOCAL latHeading to 90.
-	SteerLatLon(latHeading, lonHeading, angle).
+	DebugList:debugKeyValue("EAST", round(eastFactor, 2):tostring():padleft(7)).
+	DebugList:debugKeyValue("dEast", round(dEast):tostring():padleft(6) + " " + round(dEastFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("vEast", round(vEast):tostring():padleft(6) + " " + round(vEastFactor, 1):tostring():padleft(4)).
+	
+  DebugList:debugKeyValue("NORTH", round(northFactor, 2):tostring():padleft(7)).
+	DebugList:debugKeyValue("dNorth", round(dNorth):tostring():padleft(6) + " " + round(dNorthFactor, 1):tostring():padleft(4)).
+	DebugList:debugKeyValue("vNorth", round(vNorth):tostring():padleft(6) + " " + round(vNorthFactor, 1):tostring():padleft(4)).
+
+	set ship:control:starboard to Clamp01(-northFactor * 2).
+	set ship:control:top to Clamp01(-eastFactor * 2).
 	WAIT 0.
 }.
+DebugList:clearCategories().
 
 runpath("0:/hover.ks", geoStart, shipHeight).

@@ -57,7 +57,7 @@ FUNCTION HandlePitch2 {
 	LOCAL densPitch to lerpPitch(densityLinear).
 	
 	LOCAL retPitch to (apoapsisPitch*1 + altitudePitch*6 + atmospherePitch*2 + densPitch*1) / 10.
-	SET retPitch to choose -90 if retPitch < -90 or altitude > 60000 else retPitch.
+	SET retPitch to choose -90 if retPitch < -90 or SHIP:ALTITUDE > 60000 else retPitch.
 	
 	LOCAL xDbg to 36.
 	PRINT "tApo:" + round(eta:apoapsis, 1) + "  " at(xDbg, 4).
@@ -75,7 +75,7 @@ FUNCTION HandlePitch2 {
 ////////////////////////////////////////////////////////////////////////////
 // PrintActions("Grid Fin S Titanium").
 // EnableCamera().
-EnableDebugVectors().
+geo_debug_vecdraw().
 SteerAnglePitch(headingFlight, -0.33).
 STAGE.
 LOCK THROTTLE TO 1.
@@ -83,27 +83,27 @@ WAIT UNTIL SHIP:ALTITUDE > 150.
 SET altStart to SHIP:ALTITUDE.
 SET velStart to SHIP:VELOCITY:SURFACE:MAG.
 
-Success("Curving east. Target Apoapsis " + round(apTarget) + "m.").
-UNTIL altitude > 700 {
-	DebugGeo(geoStart).
+hud_success("Curving east. Target Apoapsis " + round(apTarget) + "m.").
+UNTIL SHIP:ALTITUDE > 700 {
+	geo_debug_print(geoStart).
 	HandlePitch2().
-	LockThrottleTwr(twrDesired).
+	throttle_lock_twr(twrDesired).
 	// wait 0.001.
 }.
 
-Success("Separating Booster Stage.").
+hud_success("Separating Booster Stage.").
 getVoice(0):PLAY(LIST(SLIDENOTE("C5", "F5", 0.45, 0.5), NOTE("R", 0.2, 0.25))).
 lock throttle to 0.
 lock steering to "kill".
-EnableAirbrakes().
+airbrakes_enable().
 wait 1.
 IF PROCESSOR("upper_stage"):CONNECTION:SENDMESSAGE("separate") {
   PRINT "upper_stage separate sent!".
 }
 WAIT 3.
-DisableAirbrakes().
+airbrakes_disable().
 
-// Success("Turning west.").
+// hud_success("Turning west.").
 // RCS ON.
 // SteerAnglePitch(headingFlight, 0).
 // WAIT UNTIL steeringDifference < 3.
@@ -111,30 +111,30 @@ DisableAirbrakes().
 // WAIT UNTIL steeringDifference < 3.
 // RCS OFF.
 
-// Success("Boosting west.").
-// PRINT "vLng=" + round(GetLngSpeed(), 1).
+// hud_success("Boosting west.").
+// PRINT "vLng=" + round(geo_lng_velocity(), 1).
 // LOCAL altVel to ship:geoPosition:altitudevelocity(ship:altitude).
 // LOCAL returnVector to geoStart:altitudeposition(ship:altitude).
 // LOCAL returnSpeed to returnVector:mag / 90.
 // PRINT "returnSpeed=" + round(returnSpeed).
 // PRINT "altVel=" + altVel:orbit:mag.
 // SteerAnglePitch(headingFlight, 105).
-// LockThrottleTwr(1).
-// UNTIL GetLngSpeed() < -returnSpeed {
-// 	DebugLive("vLng=" + round(GetLngSpeed(), 1), 1).
+// throttle_lock_twr(1).
+// UNTIL geo_lng_velocity() < -returnSpeed {
+// 	debug_live("vLng=" + round(geo_lng_velocity(), 1), 1).
 // 	WAIT 0.01.
 // }
-PRINT "Boosting ended. vLng=" + round(GetLngSpeed(), 1).
+PRINT "Boosting ended. vLng=" + round(geo_lng_velocity(), 1).
 TransferFuel().
 LOCK STEERING TO "kill".
 LOCK THROTTLE TO 0.
 
-EnableAirbrakes().
+airbrakes_enable().
 RCS ON.
-Success("Descent: reentering").
+hud_success("Descent: reentering").
 UNTIL ship:altitude < 5000 {
-	LOCAL vLat to GetLatSpeed().
-	LOCAL vLng to GetLngSpeed().
+	LOCAL vLat to geo_lat_velocity().
+	LOCAL vLng to geo_lng_velocity().
 	LOCAL latDur to 100 * latDiff / vLat.
 	LOCAL lngDur to 100 * lngDiff / vLng.
 	LOCAL latLinear to Clamp1Minus1((vLat * latDur) / 20).
@@ -143,48 +143,48 @@ UNTIL ship:altitude < 5000 {
 	LOCAL angle to -90 * (lngLinear + latLinear) / 2.
 	
 	SteerAnglePitch(90, -90 * lngLinear).
-	DebugDescent(geoStart).
-	DebugGeo(geoStart).
-	DebugLive("lng:Lin=" + round(lngLinear, 3) + " dur=" + round(lngDur, 1), 0).
-	DebugLive("lat:Lin=" + round(latLinear, 3) + " dur=" + round(latDur, 1), 1).
-	DebugLive("deg:" + round(deg) + " angle:" + round(angle), 2).
+	descent_debug(geoStart).
+	geo_debug_print(geoStart).
+	debug_live("lng:Lin=" + round(lngLinear, 3) + " dur=" + round(lngDur, 1), 0).
+	debug_live("lat:Lin=" + round(latLinear, 3) + " dur=" + round(latDur, 1), 1).
+	debug_live("deg:" + round(deg) + " angle:" + round(angle), 2).
 	WAIT 0.001.
 }
 
 getVoice(0):PLAY(LIST(SLIDENOTE("C5", "F5", 0.45, 0.5),NOTE("R", 0.2, 0.25))).
 LOCK throttle to 0.
 
-Success("Landing").
+hud_success("Landing").
 
 LOCAL shipHeight TO ABS(ship:bounds:relmax:Z - ship:bounds:relmin:Z).
 LOCAL suicideThrottle to 0.9.
 LOCAL engageBurn to false.
 UNTIL engageBurn {
 	LOCAL grav TO GetGravity().
-	LOCAL twr TO GetTwrForThrust(suicideThrottle * ThrustForAllEngines()).
-	LOCAL h TO ALTITUDE - geoStart:terrainheight - shipHeight.
+	LOCAL twr TO twr_from_thrust(suicideThrottle * thrust_all_engines()).
+	LOCAL h TO SHIP:ALTITUDE - geoStart:terrainheight - shipHeight.
 	LOCAL h_stop TO abs((SHIP:VERTICALSPEED^2) / (2 * (twr * grav - grav))).
 
-	DebugLive("h: " + round(h) + ", h_stop: " + round(h_stop) + " twr:" + twr, 0).
-	DebugDescent(geoStart).
-	DebugGeo(geoStart).
+	debug_live("h: " + round(h) + ", h_stop: " + round(h_stop) + " twr:" + twr, 0).
+	descent_debug(geoStart).
+	geo_debug_print(geoStart).
 	WAIT 0.001.
 	SET engageBurn to h < h_stop.
 }.
 
-Success("Initiating burn. alt=" + round(ALTITUDE) + "m").
+hud_success("Initiating burn. alt=" + round(ALTITUDE) + "m").
 
 LOCAL PidAlt TO PIDLoop(0.01, 0.01, 0.001, 0.1, 1).
 SET PidAlt:SETPOINT TO 0.
 
 LOCAL localThrottle TO suicideThrottle.
-LOCAL hAboveTarget TO ALTITUDE - geoStart:terrainheight - shipHeight.
+LOCAL hAboveTarget TO SHIP:ALTITUDE - geoStart:terrainheight - shipHeight.
 // UNTIL SHIP:verticalspeed >= 0 {
 UNTIL hAboveTarget < 0.1{
 	LOCAL grav TO GetGravity().
-	LOCAL twr TO GetTwrForThrust(localThrottle * ThrustForAllEngines()).
-	LOCAL suicideTwr TO GetTwrForThrust(suicideThrottle * ThrustForAllEngines()).
-	SET hAboveTarget TO ALTITUDE - geoStart:terrainheight - shipHeight.
+	LOCAL twr TO twr_from_thrust(localThrottle * thrust_all_engines()).
+	LOCAL suicideTwr TO twr_from_thrust(suicideThrottle * thrust_all_engines()).
+	SET hAboveTarget TO SHIP:ALTITUDE - geoStart:terrainheight - shipHeight.
 	LOCAL hSuicideBurn TO abs((SHIP:VERTICALSPEED^2) / (2 * (suicideTwr * grav - grav))).
 	LOCAL hAboveSuicide to hAboveTarget - hSuicideBurn.
 	LOCAL hCurrentBurn TO abs((SHIP:VERTICALSPEED^2) / (2 * (twr * grav - grav))).
@@ -192,17 +192,17 @@ UNTIL hAboveTarget < 0.1{
 
   SET localThrottle to PidAlt:UPDATE(TIME:second, hAboveSuicide).
   LOCK throttle to localThrottle.
-	DebugLive("h: " + round(hAboveTarget), 0).
-	DebugLive("hSuicide: " + round(hSuicideBurn) + " hAboveSuicide:" + round(hAboveSuicide), 1).
-	DebugLive("hCurrent: " + round(hCurrentBurn) + " hAboveCurrent:" + round(hAboveCurrent), 2).
-	DebugLive("twr:" + round(twr, 1) + " thr:" + round(localThrottle * 100) + " terrain:" + round(SHIP:geoposition:terrainheight), 3).
-	DebugGeo(geoStart).
+	debug_live("h: " + round(hAboveTarget), 0).
+	debug_live("hSuicide: " + round(hSuicideBurn) + " hAboveSuicide:" + round(hAboveSuicide), 1).
+	debug_live("hCurrent: " + round(hCurrentBurn) + " hAboveCurrent:" + round(hAboveCurrent), 2).
+	debug_live("twr:" + round(twr, 1) + " thr:" + round(localThrottle * 100) + " terrain:" + round(SHIP:geoposition:terrainheight), 3).
+	geo_debug_print(geoStart).
 	
 	LOCAL maxAngle to 45.
 	LOCAL latDiffMax to 0.15.
 	LOCAL lngDiffMax to 0.15.
-	LOCAL vLat to GetLatSpeed().
-	LOCAL vLng to GetLngSpeed().
+	LOCAL vLat to geo_lat_velocity().
+	LOCAL vLng to geo_lng_velocity().
 	LOCAL lat to ship:latitude.
 	LOCAL dLat to geoStart:lat - lat.
 	LOCAL lon to ship:longitude.
@@ -222,16 +222,16 @@ SET PidAlt TO PIDLoop(0.06, 0.00001, 0.2, 0.1, 1).
 SET PidAlt:SETPOINT TO 0.
 // UNTIL SHIP:verticalspeed >= 0 {
 UNTIL false {
-	SET hAboveTarget TO ALTITUDE - geoStart:terrainheight - shipHeight.
+	SET hAboveTarget TO SHIP:ALTITUDE - geoStart:terrainheight - shipHeight.
   SET localThrottle to PidAlt:UPDATE(TIME:second, hAboveTarget).
   LOCK THROTTLE TO localThrottle.
-	DebugLive("h: " + round(hAboveTarget), 0).
+	debug_live("h: " + round(hAboveTarget), 0).
 	
 	LOCAL maxAngle to 45.
 	LOCAL latDiffMax to 0.15.
 	LOCAL lngDiffMax to 0.15.
-	LOCAL vLat to GetLatSpeed().
-	LOCAL vLng to GetLngSpeed().
+	LOCAL vLat to geo_lat_velocity().
+	LOCAL vLng to geo_lng_velocity().
 	LOCAL lat to ship:latitude.
 	LOCAL dLat to geoStart:lat - lat.
 	LOCAL lon to ship:longitude.

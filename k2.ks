@@ -28,72 +28,6 @@ global lock proDiff to VECTORANGLE(SHIP:FACING:FOREVECTOR, SHIP:SRFPROGRADE:FORE
 global lock tarDiff to VECTORANGLE(SHIP:FACING:FOREVECTOR, STEERINGMANAGER:TARGET:FOREVECTOR).
 global lock fullDiff to VECTORANGLE(SHIP:SRFPROGRADE:FOREVECTOR, STEERINGMANAGER:TARGET:FOREVECTOR).
 
-FUNCTION Stabilize {
-	local frames to 5.
-	local angularVelMax to 0.06.
-	local tolerance to .2. //tolerance
-	local mercy to 2. //ignore this number of errors
-	local resetPitch to False.
-
-	local maxVel to 2.
-	local factor to ship:angularvel:mag / maxVel.
-	set factor to choose factor if factor < 1 else 1.
-	SET newPitch to (facePitch * (1-factor)) + (proPitch * factor).
-
-	if ship:angularvel:mag / angularVelMax < tolerance {
-		print "Stabilizing not needed.".
-		return.
-	}
-
-	PRINT "Stabilizing.".
-	if false {
-		PRINT "Pitch target:" + round(tarPitch) + " new:" + round(newPitch).
-		PRINT "Pitch face:" + round(facePitch) + " pro:" + round(proPitch).
-		PRINT "Angular mom:" + round(ship:angularmomentum:mag, 3) +  " vel:" + round(ship:angularvel:mag, 3).
-	}
-
-	LOCAL iIteration to 0.
-	LOCAL iErrors to 0.
-	LOCAL iStable to 0.
-	SET iErr to 0.
-	SET qErr to queue().
-	until iStable > frames {
-		set iIteration to iIteration + 1.
-
-		local angularLin to choose ship:angularvel:mag / angularVelMax if ship:angularvel:mag < angularVelMax else 1.
-
-		local altFactor to choose 1 + (altitude/30000) if altitude < 30000 else 1. //multiplier for low alt
-		local pitchLin to altFactor * (ABS(tarPitch - facePitch)).
-		set pitchLin to choose pitchLin if pitchLin < 1 else 1.
-
-		local err to angularLin.
-		if err < tolerance {
-			SET iStable to iStable + 1.
-		}
-		else {
-			qErr:PUSH(iIteration).
-		}
-
-		if qErr:length > mercy { //ignore this number of errors
-			set iErr to qErr:pop().
-			SET iStable to iIteration - iErr.
-			SET iErrors to iErrors + 1.
-		}
-
-		if resetPitch {
-			LockPitch(facePitch).
-		}
-		wait 0.
-		local yDbg to 18.
-		PRINT "P:" + round(pitchLin, 2) + "|L:" + round(angularLin, 2) + " " at(xDbg, yDbg).
-		PRINT "cur:" + round(facePitch, 2) + " " at(xDbg, yDbg + 1).
-		PRINT "tar:" + round(tarPitch, 2) + " " at(xDbg, yDbg + 2).
-		PRINT "pro:" + round(proPitch, 2) + " " at(xDbg, yDbg + 3).
-		PRINT "fact:"+ round(altFactor, 2) + " " at(xDbg, yDbg + 4).
-	}
-	PRINT iIteration + " iterations needed. Errors:" + iErrors.
-}
-
 function CalcSteering {
 	parameter _pitch.
 	return UP
@@ -104,18 +38,6 @@ function CalcSteering {
 FUNCTION LockPitch {
 	parameter _pitch.
 	lock steering to CalcSteering(_pitch).
-}
-
-lock density_1 to ship:altitude / ((-1)*5000).
-lock density to 1.221 * (2.7183^density_1).
-function CalculateDrag {
-	local surfSpeed to ((velocity:surface:x^2)+(velocity:surface:y^2)+(velocity:surface:z^2))^.5.
-	local dynamicPressure to .5*density*(surfSpeed^2).
-	local surfaceArea to ship:mass*.008.
-
-	local drag to surfaceArea * dynamicPressure.
-	print "Drag: " + round(drag) + "=" + round(surfaceArea, 2) + "*" + round(dynamicPressure) + "  @" + round(surfSpeed) + "=" + round(ship:groundspeed) + "    " at (0, 33).
-	return drag.
 }
 
 LOCK apoapsisLinear to (ship:orbit:apoapsis - altStart) / (apTarget*0.9 - altStart).
@@ -140,7 +62,7 @@ FUNCTION HandlePitch {
 	local prsPitch to lerpPitch(prsLinear).
 	
 	local retPitch to (apoapsisPitch*2 + altitudePitch*3 + alt2Pitch*1 + prsPitch*1 + velocityPitch*10) / 17.
-	set retPitch to choose -90 if retPitch < -90 or altitude > 60000 else retPitch.
+	set retPitch to choose -90 if retPitch < -90 or SHIP:ALTITUDE > 60000 else retPitch.
 	set retPitch to tarPitch * stagingFactor + retPitch * (1 - stagingFactor).
 	
 	PRINT "apo: " + round(apoapsisPitch, 1) + "  " at(xDbg, 5).
@@ -158,22 +80,22 @@ FUNCTION HandlePitch {
 }
 
 function calculateRemainingDeltaV {
-		local currentStage to ship:sta.
-		local remainingDeltaV to 0.
+	local currentStage to ship:sta.
+	local remainingDeltaV to 0.
 
-		from {local nStage is currentStage.}
-		until nStage < 0
-		step { set nStage to nStage - 1.}
-		do {
-				local delta to ship:STAGEDELTAV(nStage).
-				set remainingDeltaV to remainingDeltaV + delta:current.
-		}
+	from { local nStage is currentStage. }
+	until nStage < 0
+	step { set nStage to nStage - 1.}
+	do {
+		local delta to ship:STAGEDELTAV(nStage).
+		set remainingDeltaV to remainingDeltaV + delta:current.
+	}
 
-		return remainingDeltaV.
+	return remainingDeltaV.
 }
 
 function HandleThrottle {
-	LockThrottleTwr(twrDesired).
+	throttle_lock_twr(twrDesired).
 }
 
 /////////////////////////////////////////////////////////////
@@ -188,47 +110,47 @@ local prsStart is ship:body:atm:altitudepressure(altStart).
 
 until ship:altitude > altStart {
 	LockPitch(-1).
-	HandleStage().
+	stage_if_needed().
 	HandleThrottle().
 	wait 0.
 }.
 
-Success("Curving. Target Apoapsis " + round(apTarget) + "m.").
+hud_success("Curving. Target Apoapsis " + round(apTarget) + "m.").
 until ship:orbit:apoapsis > apTarget {
 	HandlePitch().
-	HandleStage().
+	stage_if_needed().
 	HandleThrottle().
 	wait 0.
 }.
 
 LockPitch(-90).
-Success("Apoapsis set. Waiting for flameout if needed.").
-until not HasSolid() {
-	HandleStage().
+hud_success("Apoapsis set. Waiting for flameout if needed.").
+until not thrust_has_solid() {
+	stage_if_needed().
 	HandleThrottle().
 	wait 0.
 }.
 
 lock throttle to 0.
 lock steering to "kill".
-Success("Waiting for Apoapsis.").
+hud_success("Waiting for Apoapsis.").
 KillRotation().
-WaitApoapsis().
+wait_apoapsis().
 
 // LockPitch(-90).
 // Wait 1.
 // Stabilize().
 
-// Success("Boosting for orbit.").
+// hud_success("Boosting for orbit.").
 // until ship:periapsis >= peTarget*0.995 {
 // 	HandlePitch().
-// 	HandleStage().
+// 	stage_if_needed().
 // 	LOCK throttle to 1.
 // 	wait 0.
 // }.
-// Success("Periapsis set.").
+// hud_success("Periapsis set.").
 
-// Success("Orbit achieved.").
+// hud_success("Orbit achieved.").
 // Alert("Shuting down KOS module.").
 // wait 3.
 // shutdown.

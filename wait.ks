@@ -1,19 +1,19 @@
 run once "engines.ks".
 
-function WaitFlameout {
+function wait_flameout {
 	local solidBurning to true.
 	until not solidBurning {
-		if HasFlameout() {
-			DoStage().
+		if engines_has_flameout() {
+			stage_now().
 		}
-		if not HasSolid() {
+		if not thrust_has_solid() {
 			set solidBurning to false.
 		}
 		wait 0.
 	}
 }
 
-function WaitApoapsis {
+function wait_apoapsis {
 	parameter timeOffset to 10.
 
 	unlock throttle. unlock steering.
@@ -27,5 +27,5 @@ function WaitApoapsis {
 	unlock throttle. unlock steering.
 	set ship:control:pilotmainthrottle to 0.0.
 
-	Success("Apoapsis imminent.").
+	hud_success("Apoapsis imminent.").
 }
